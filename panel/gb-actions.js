@@ -544,23 +544,6 @@
       window.orca.plugin.on('game.process', upsertProcess);
     } catch (error) {}
 
-    if (typeof window.orca.on === 'function') {
-      try {
-        window.orca.on('workspace.changed', () => {
-          void refreshProjects().then(refreshProject);
-        });
-      } catch (error) {}
-      try {
-        window.orca.on('workspace.created', () => {
-          void refreshProjects();
-        });
-      } catch (error) {}
-      try {
-        window.orca.on('workspace.removed', () => {
-          void refreshProjects().then(refreshProject);
-        });
-      } catch (error) {}
-    }
 
     try {
       document.addEventListener('visibilitychange', () => {

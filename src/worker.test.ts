@@ -22,7 +22,6 @@ import {
   androidArtifactPath,
   apkInstallArgs,
   godotExportArgs,
-  matchFocusedWorkspace,
   parseAdbDevices,
   parseGitWorktrees,
   resolveAndroidDevice,
@@ -374,120 +373,9 @@ test('android.avd rejects invalid remote binary and flag-like target before spaw
   }
 })
 
-test('matches the focused workspace by id and refuses ambiguous branch names', () => {
-  const rows = [
-    { id: 'ws-a', kind: 'worktree' as const, name: 'game', path: 'C:/repo-a', branch: 'main', hostId: 'local' },
-    { id: 'ws-b', kind: 'worktree' as const, name: 'tools', path: 'C:/repo-b', branch: 'main', hostId: null },
-    { id: 'ws-c', kind: 'worktree' as const, name: 'remote', path: '/srv/x', branch: 'feature', hostId: 'ssh:box' }
-  ]
-  assert.equal(matchFocusedWorkspace({ workspaceId: 'ws-b', branch: 'main', displayName: 'whatever' }, rows)?.id, 'ws-b')
-  assert.equal(matchFocusedWorkspace({ branch: 'main', displayName: '' }, rows), undefined)
-  assert.equal(matchFocusedWorkspace({ branch: 'main', displayName: 'game' }, rows)?.id, 'ws-a')
-  assert.equal(matchFocusedWorkspace({ workspaceId: 'ws-c', branch: 'feature', displayName: 'remote' }, rows), undefined)
-  assert.equal(matchFocusedWorkspace(null, rows), undefined)
-})
 
-test('follows the focused workspace and lists its Godot project', async () => {
-  const game = mkdtempSync(join(tmpdir(), 'game-ops-focus-'))
-  const other = mkdtempSync(join(tmpdir(), 'game-ops-focus-'))
-  writeFileSync(join(game, 'project.godot'), 'config_version=5\n')
-  writeFileSync(join(other, 'project.godot'), 'config_version=5\n')
-  const host = mockHost({
-    results: {
-      'workspace.readContext': { workspaceId: 'ws-game', branch: 'main', displayName: 'game', terminals: [] },
-      'workspace.list': {
-        workspaces: [
-          { id: 'ws-game', kind: 'worktree', name: 'game', path: game, branch: 'main', hostId: 'local' },
-          { id: 'ws-other', kind: 'worktree', name: 'other', path: other, branch: 'main', hostId: 'local' }
-        ],
-        truncated: false
-      }
-    }
-  })
-  const worker = await mountWorker(workerModule, { host })
-  try {
-    const result = await worker.request('game.projects', undefined)
-    assert.equal(result.mode, 'auto')
-    assert.equal(result.fallback, false)
-    assert.equal(result.activePath.toLowerCase(), join(game).toLowerCase())
-    assert.equal(result.focusedName, 'game')
-    assert.equal(result.projects.filter((project: { active: boolean }) => project.active).length, 1)
-    assert.equal(String(host.data().storage.lastGodotProject).toLowerCase(), result.activePath.toLowerCase())
-  } finally {
-    await worker.deactivate()
-    rmSync(game, { recursive: true, force: true })
-    rmSync(other, { recursive: true, force: true })
-  }
-})
 
-test('falls back to the last Godot project when the focused workspace has none', async () => {
-  const game = mkdtempSync(join(tmpdir(), 'game-ops-focus-'))
-  const plain = mkdtempSync(join(tmpdir(), 'game-ops-focus-'))
-  writeFileSync(join(game, 'project.godot'), 'config_version=5\n')
-  const host = mockHost({
-    storage: { lastGodotProject: game },
-    results: {
-      'workspace.readContext': { workspaceId: 'ws-plain', branch: 'feature', displayName: 'plain', terminals: [] },
-      'workspace.list': {
-        workspaces: [
-          { id: 'ws-plain', kind: 'worktree', name: 'plain', path: plain, branch: 'feature', hostId: 'local' }
-        ],
-        truncated: false
-      }
-    }
-  })
-  const worker = await mountWorker(workerModule, { host })
-  try {
-    const result = await worker.request('game.projects', undefined)
-    assert.equal(result.mode, 'auto')
-    assert.equal(result.fallback, true)
-    assert.equal(result.activePath.toLowerCase(), join(game).toLowerCase())
-    assert.equal(result.focusedName, 'plain')
-    const plainEntry = result.projects.find((project: { path: string }) => project.path.toLowerCase() === join(plain).toLowerCase())
-    assert.ok(plainEntry)
-    assert.equal(plainEntry.hasProjectFile, false)
-  } finally {
-    await worker.deactivate()
-    rmSync(game, { recursive: true, force: true })
-    rmSync(plain, { recursive: true, force: true })
-  }
-})
 
-test('drops a pinned project that no longer exists', async () => {
-  const game = mkdtempSync(join(tmpdir(), 'game-ops-focus-'))
-  writeFileSync(join(game, 'project.godot'), 'config_version=5\n')
-  const pinned = join(game, 'deleted-worktree')
-  const host = mockHost({
-    storage: { selectedProject: pinned },
-    results: {
-      'workspace.readContext': { workspaceId: 'ws-game', branch: 'main', displayName: 'game', terminals: [] },
-      'workspace.list': {
-        workspaces: [
-          { id: 'ws-game', kind: 'worktree', name: 'game', path: game, branch: 'main', hostId: 'local' }
-        ],
-        truncated: false
-      }
-    }
-  })
-  const worker = await mountWorker(workerModule, { host })
-  try {
-    const first = await worker.request('game.projects', undefined)
-    assert.equal(first.mode, 'auto')
-    assert.equal(first.activePath.toLowerCase(), join(game).toLowerCase())
-    assert.equal(host.data().storage.selectedProject, undefined)
-
-    await worker.request('game.selectProject', { path: game })
-    const second = await worker.request('game.projects', undefined)
-    assert.equal(second.mode, 'pinned')
-
-    await worker.request('game.selectProject', { path: '' })
-    const third = await worker.request('game.projects', undefined)
-    assert.equal(third.mode, 'auto')
-  } finally {
-    await worker.deactivate()
-    rmSync(game, { recursive: true, force: true })
-  }
-})
 
 function fakeSsh(result: { code: number; stdout: string; stderr: string }) {
   const calls: string[][] = []

@@ -45,6 +45,7 @@ import { AdbDeviceProvider, parseAdbDevices, resolveAndroidDevice } from './devi
 import { createDeviceHosts, type HostsSaved } from './deviceHosts'
 import { createDeviceUpload, findLocalFiles } from './deviceUpload'
 import { createMirrors } from './mirror'
+import { pickFolder, rememberProject, resolvePicked } from './projectPicker'
 import { createSaveOps, type SaveOps } from './saveOps'
 import { detectTests, testArgs } from './testRunner'
 import { detectTools, type ToolDetection, type ToolName } from './toolDetector'
@@ -52,7 +53,6 @@ import { resolveTools, PROJECT_DEFAULTS, type ProjectConfig } from './configReso
 import { discoverProject, loadProjectConfig, saveProjectOverride } from './projectService'
 
 const SELECTED_PROJECT = 'selectedProject'
-const LAST_GODOT_PROJECT = 'lastGodotProject'
 const KEEP_AWAKE_KEY = 'keepAwakeOriginal'
 type OwnedChildProcess = ChildProcessByStdio<null, Readable, Readable>
 const owned = new Map<string, { child: OwnedChildProcess; process: GameProcess }>()
@@ -648,32 +648,6 @@ function basename(path: string): string {
   return path.split(/[\\/]/).pop() || path
 }
 
-type WorkspaceRow = { id: string; kind: 'worktree' | 'folder'; name: string; path: string; branch: string | null; hostId: string | null }
-type WorkspaceContext = { workspaceId?: string; branch: string; displayName: string } | null
-
-function matchFocusedWorkspace(context: WorkspaceContext, workspaces: WorkspaceRow[]): WorkspaceRow | undefined {
-  if (!context) return undefined
-  const rows = workspaces.filter((row) => !row.hostId || row.hostId === 'local')
-  if (context.workspaceId) {
-    const byId = rows.find((row) => row.id === context.workspaceId)
-    if (byId) return byId
-    const resolved = resolve(context.workspaceId).toLowerCase()
-    const byPath = rows.find((row) => resolve(row.path).toLowerCase() === resolved)
-    if (byPath) return byPath
-  }
-  const byBoth = rows.filter((row) => row.name === context.displayName && (row.branch ?? '') === context.branch)
-  if (byBoth.length === 1) return byBoth[0]
-  if (context.displayName) {
-    const byName = rows.filter((row) => row.name === context.displayName)
-    if (byName.length === 1) return byName[0]
-  }
-  if (context.branch) {
-    const byBranch = rows.filter((row) => row.branch === context.branch)
-    if (byBranch.length === 1) return byBranch[0]
-  }
-  return undefined
-}
-
 function parseGitWorktrees(stdout: string): Array<{ path: string; branch: string }> {
   return stdout.split(/\r?\n(?=worktree )/).flatMap((chunk) => {
     const path = chunk.match(/^worktree (.+)$/m)?.[1]
@@ -683,94 +657,7 @@ function parseGitWorktrees(stdout: string): Array<{ path: string; branch: string
 }
 
 async function resolveProjects(orca: OrcaWorkerApi): Promise<ProjectResolution> {
-  const config = await settings(orca)
-  const pin = await orca.storage.get(SELECTED_PROJECT)
-  let pinPath = typeof pin === 'string' && pin.trim() ? resolve(pin) : ''
-  if (pinPath && !existsSync(pinPath)) {
-    await orca.storage.delete(SELECTED_PROJECT)
-    orca.log(`Pinned project ${pinPath} no longer exists; following focused workspace.`)
-    pinPath = ''
-  }
-
-  const entries = new Map<string, ProjectEntry>()
-  const add = (path: string, label: string, branch: string, source: ProjectEntry['source']) => {
-    const resolved = resolve(path)
-    const key = resolved.toLowerCase()
-    if (entries.has(key)) return
-    entries.set(key, {
-      path: resolved,
-      label,
-      branch,
-      source,
-      active: false,
-      hasProjectFile: hasGodotProject(resolved)
-    })
-  }
-
-  let focused: WorkspaceRow | undefined
-  try {
-    const context = await orca.host.call('workspace.readContext', undefined) as WorkspaceContext
-    const list = await orca.host.call('workspace.list', undefined) as { workspaces: WorkspaceRow[]; truncated: boolean }
-    focused = matchFocusedWorkspace(context, list.workspaces)
-    for (const row of list.workspaces) {
-      if (row.hostId && row.hostId !== 'local') continue
-      add(row.path, row.name || row.branch || row.path, row.branch ?? '', row.kind === 'worktree' ? 'workspace' : 'configured')
-    }
-  } catch (error) {
-    orca.log(`Workspace discovery unavailable: ${error instanceof Error ? error.message : String(error)}`)
-  }
-
-  const configuredRoot = config.defaultProjectRoot.trim() ? resolve(config.defaultProjectRoot.trim()) : ''
-
-  const worktreeRoots: string[] = []
-  for (const root of [focused?.path, pinPath, configuredRoot]) {
-    if (!root) continue
-    const resolvedRoot = resolve(root)
-    if (!existsSync(resolvedRoot) || worktreeRoots.includes(resolvedRoot)) continue
-    worktreeRoots.push(resolvedRoot)
-  }
-  for (const root of worktreeRoots) {
-    const result = await run('git', ['-C', root, 'worktree', 'list', '--porcelain'])
-    if (result.code === 0) {
-      for (const item of parseGitWorktrees(result.stdout)) {
-        add(item.path, item.branch || basename(item.path), item.branch, 'worktree')
-      }
-    }
-  }
-
-  if (configuredRoot && existsSync(configuredRoot)) add(configuredRoot, basename(configuredRoot), '', 'configured')
-
-  let mode: 'auto' | 'pinned' = 'auto'
-  let activePath = ''
-  let fallback = false
-  if (pinPath) {
-    mode = 'pinned'
-    activePath = pinPath
-  } else if (focused && hasGodotProject(resolve(focused.path))) {
-    activePath = resolve(focused.path)
-    if ((await orca.storage.get(LAST_GODOT_PROJECT)) !== activePath) await orca.storage.set(LAST_GODOT_PROJECT, activePath)
-  } else {
-    fallback = true
-    const last = await orca.storage.get(LAST_GODOT_PROJECT)
-    if (typeof last === 'string' && hasGodotProject(resolve(last))) activePath = resolve(last)
-    else if (hasGodotProject(configuredRoot)) activePath = configuredRoot
-    if (activePath === '') fallback = false
-  }
-
-  if (activePath && !entries.has(activePath.toLowerCase())) add(activePath, basename(activePath), '', 'configured')
-
-  return {
-    projects: markActive(entries, activePath),
-    activePath,
-    mode,
-    focusedName: focused ? (focused.name || focused.branch || basename(focused.path)) : '',
-    focusedPath: focused ? resolve(focused.path) : '',
-    fallback
-  }
-}
-
-function markActive(entries: Map<string, ProjectEntry>, activePath: string): ProjectEntry[] {
-  return [...entries.values()].map((entry) => ({ ...entry, active: entry.path.toLowerCase() === activePath.toLowerCase() }))
+  return resolvePicked(orca.storage, (cmd, args) => run(cmd, args), (await settings(orca)).defaultProjectRoot.trim())
 }
 
 function getSummary(text: string): GodotSummary {
@@ -1675,13 +1562,15 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   handle('game.selectProject', async ({ path }) => {
     if (!path.trim()) {
       await orca.storage.delete(SELECTED_PROJECT)
-      return { ok: true, message: 'Following focused Orca workspace.' }
+      return { ok: true, message: 'Project folder cleared.' }
     }
     const selected = resolve(path)
     if (!existsSync(selected)) return { ok: false, message: 'Project folder does not exist.' }
-    await orca.storage.set(SELECTED_PROJECT, selected)
+    await rememberProject(orca.storage, selected)
     return { ok: true, message: selected }
   })
+  // The dialog stays open while the user browses, hence the long timeout.
+  handle('game.pickFolder', async () => pickFolder((cmd, args) => run(cmd, args, undefined, 115000)))
   handle('game.inspect', async () => inspect(orca))
   handle('game.run', async ({ mode }) => runGodot(orca, mode))
   handle('game.restartGles3', async () => restartGles3(orca))
@@ -1807,5 +1696,5 @@ export async function deactivate(): Promise<void> {
   await stopWeb()
 }
 
-export { gdUnitArgs, getSummary, matchFocusedWorkspace, parseAdbDevices, parseGitWorktrees, resolveGodotExecutable, resolveProjects }
+export { gdUnitArgs, getSummary, parseAdbDevices, parseGitWorktrees, resolveGodotExecutable, resolveProjects }
 export { resolveAndroidDevice }

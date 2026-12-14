@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  var CARD_TITLE = 'Server projects';
+  var CARD_TITLE = 'Server folder';
   var CARD_SUB = 'Keep a live local copy of a project that lives on a server. Open, play and build it here; edits sync both ways.';
   var containerEl = null;
   var installed = true, installHint = '', defaultRoot = '', mirrors = [], hosts = [];
@@ -46,7 +46,7 @@
     var count = mirrors.length;
 
     if (count === 0 && !expanded) {
-      h += '<div class="gb-row gb-wrap"><button class="gb-btn gb-btn-sm gb-btn-ghost" data-action="expand">' + GB.icon('folder') + ' Show server projects</button></div>';
+      h += '<div class="gb-row gb-wrap"><button class="gb-btn gb-btn-sm gb-btn-ghost" data-action="expand">' + GB.icon('folder') + ' Use a server folder</button></div>';
       h += '<div class="gb-hint">' + (busy ? 'Working…' : esc(message)) + '</div>';
       GB.setHtml(containerEl, h);
       return;

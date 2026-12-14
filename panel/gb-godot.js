@@ -4,23 +4,8 @@
   function mount(root) {
     root.innerHTML = `
       <div class="gb-stack gb-gap-sm">
-        <section class="gb-card">
-          <div class="gb-card-head">
-            <div class="gb-card-title">${GB.icon('folder')}<span>Target</span></div>
-            <span class="gb-badge gb-badge-neutral" data-role="mode">Auto</span>
-          </div>
-          <div class="gb-row gb-gap-sm">
-            <select class="gb-select gb-grow" data-role="project" aria-label="Project / worktree"></select>
-            <button type="button" class="gb-btn gb-btn-ghost gb-btn-icon" data-action="refresh" title="Refresh" aria-label="Refresh">${GB.icon('refresh')}</button>
-            <button type="button" class="gb-btn gb-btn-ghost gb-btn-sm" data-action="auto">${GB.icon('pin')}<span>Auto</span></button>
-          </div>
-          <div data-role="follow"></div>
-          <div class="gb-row gb-gap-sm">
-            <input class="gb-input gb-grow" data-role="manual" placeholder="Enter project/worktree path" aria-label="Project folder" />
-            <button type="button" class="gb-btn gb-btn-primary gb-btn-sm" data-action="use"><span>Use</span></button>
-          </div>
-          <div class="gb-path gb-small">${GB.icon('folder')}<span class="gb-mono" data-role="root"></span></div>
-        </section>
+        <div data-role="target"></div>
+        <div data-role="mirrors"></div>
 
         <section class="gb-card">
           <div class="gb-actionbar">
@@ -31,7 +16,6 @@
             <button type="button" class="gb-btn gb-btn-ghost" data-action="run-import">${GB.icon('download')}<span>Import</span></button>
           </div>
         </section>
-        <div data-role="mirrors"></div>
 
         <section class="gb-card">
           <div class="gb-card-head">
@@ -92,6 +76,7 @@
       </div>
     `;
 
+    GB.targetCard.mount(GB.q(root, '[data-role="target"]'));
     GB.mirrorCard.mount(GB.q(root, '[data-role="mirrors"]'));
 
     root.addEventListener('click', (event) => {
@@ -99,13 +84,7 @@
       const button = target ? target.closest('[data-action]') : null;
       if (!button || !root.contains(button)) return;
       const action = button.dataset.action;
-      if (action === 'refresh') {
-        void GB.actions.refreshProjects();
-      } else if (action === 'auto') {
-        void GB.actions.selectProject('');
-      } else if (action === 'use') {
-        void GB.actions.selectProject(GB.state.manualPath.trim());
-      } else if (action === 'run-gles3') {
+      if (action === 'run-gles3') {
         void GB.actions.runGodot('gles3');
       } else if (action === 'run-vulkan') {
         void GB.actions.runGodot('vulkan');
@@ -142,9 +121,7 @@
       const target = event.target;
       if (!(target instanceof HTMLElement)) return;
       const role = target.dataset.role;
-      if (role === 'project') {
-        void GB.actions.selectProject(target.value);
-      } else if (role === 'fresh-confirm') {
+      if (role === 'fresh-confirm') {
         GB.set({ freshConfirm: target.checked });
       } else if (role === 'restore-confirm') {
         GB.set({ restoreConfirm: target.checked });
@@ -176,7 +153,6 @@
     const busy = !!state.busy;
     const processes = state.processes || [];
     const glesRunning = processes.some((process) => process.id === 'godot-gles3' && process.status === 'running');
-    const pinned = state.resolution?.mode === 'pinned';
     const project = state.project;
     const saveInfo = state.saveInfo;
     const files = saveInfo?.files ?? [];
@@ -187,43 +163,7 @@
       ?? [...processes].reverse().find((process) => process.fpsSamples.length > 0)
       ?? processes.find((process) => process.status === 'running');
 
-    const mode = GB.q(root, '[data-role="mode"]');
-    if (mode) {
-      GB.setText(mode, pinned ? 'Pinned' : 'Auto');
-      GB.setClass(mode, 'gb-badge-info', pinned);
-      GB.setClass(mode, 'gb-badge-neutral', !pinned);
-    }
-
-    const projectSelect = GB.q(root, '[data-role="project"]');
-    const projectOptions = state.projects.length
-      ? state.projects.map((item) => ({
-          value: item.path,
-          label: `${item.label}${item.branch ? ' · ' + item.branch : ''}${item.hasProjectFile ? '' : ' · no project.godot'}`
-        }))
-      : [{ value: '', label: 'Select project' }];
-    GB.setOptions(projectSelect, projectOptions, state.projectPath);
-    GB.setDisabled(projectSelect, busy);
-
-    const autoButton = GB.q(root, '[data-action="auto"]');
-    GB.setDisabled(autoButton, busy || !pinned);
-
-    const follow = GB.q(root, '[data-role="follow"]');
-    const followLabel = GBLogic.projectFollowLabel(state.resolution);
-    if (follow) {
-      if (state.resolution?.fallback) {
-        GB.setHtml(follow, `<div class="gb-callout gb-callout-warning"><div class="gb-callout-title">${GB.esc(followLabel)}</div><div class="gb-callout-body gb-small">Focus a workspace with project.godot or pin a project to change the target.</div></div>`);
-      } else {
-        GB.setHtml(follow, `<div class="gb-small">${GB.esc(followLabel)}</div>`);
-      }
-    }
-
-    const manual = GB.q(root, '[data-role="manual"]');
-    GB.setValue(manual, state.manualPath);
-    const useButton = GB.q(root, '[data-action="use"]');
-    GB.setDisabled(useButton, !state.manualPath.trim() || busy);
-
-    const rootText = GB.q(root, '[data-role="root"]');
-    GB.setText(rootText, project?.projectRoot || 'Choose a project folder to get started.');
+    GB.targetCard.update(state);
 
     GB.setDisabled(GB.q(root, '[data-action="run-gles3"]'), busy || !project?.projectFileExists);
     GB.setDisabled(GB.q(root, '[data-action="restart"]'), busy || !glesRunning);

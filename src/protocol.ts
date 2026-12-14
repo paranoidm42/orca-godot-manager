@@ -5,7 +5,7 @@ export interface ProjectEntry {
   path: string
   label: string
   branch: string
-  source: 'workspace' | 'worktree' | 'configured'
+  source: 'worktree' | 'recent' | 'configured'
   active: boolean
   hasProjectFile: boolean
 }
@@ -13,10 +13,7 @@ export interface ProjectEntry {
 export interface ProjectResolution {
   projects: ProjectEntry[]
   activePath: string
-  mode: 'auto' | 'pinned'
-  focusedName: string
-  focusedPath: string
-  fallback: boolean
+  branch: string
 }
 
 export interface GodotProjectState {
@@ -204,6 +201,7 @@ export interface WebResult {
 declare module 'orca' {
   interface PluginRequests {
     'game.projects': { output: ProjectResolution }
+    'game.pickFolder': { output: { ok: boolean; path: string; message: string } }
     'game.selectProject': { input: { path: string }; output: { ok: boolean; message: string } }
     'tools.detect': { input: { rescan?: boolean }; output: ToolsInfo }
     'project.config': { output: ProjectConfigInfo }

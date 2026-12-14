@@ -296,20 +296,6 @@
     return size < 1024 ? `${size} B` : size < 1024 * 1024 ? `${(size / 1024).toFixed(1)} KB` : `${(size / 1024 / 1024).toFixed(1)} MB`;
   }
 
-  function projectFollowLabel(resolution) {
-    if (!resolution) return 'Auto · resolving focused workspace…';
-    const activeLabel = resolution.projects.find((p) => p.active)?.label
-      || resolution.activePath.split(/[\\/]/).filter(Boolean).pop()
-      || '';
-    if (resolution.mode === 'pinned') return `Pinned · ${activeLabel}`;
-    if (resolution.activePath && !resolution.fallback) {
-      return `Auto · following ${resolution.focusedName || activeLabel}`;
-    }
-    if (resolution.fallback) {
-      return `Auto · ${resolution.focusedName || 'focused workspace'} has no project.godot — using last Godot project ${activeLabel}`;
-    }
-    return `Auto · ${resolution.focusedName || 'no focused workspace'} has no project.godot`;
-  }
 
   root.GBLogic = {
     AVD_NAME_RE,
@@ -341,7 +327,6 @@
     filterConsoleOutput,
     reconcileAndroidDevice,
     formatElapsed,
-    formatBytes,
-    projectFollowLabel
+    formatBytes
   };
 })(typeof window !== 'undefined' ? window : globalThis);

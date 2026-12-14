@@ -21,7 +21,7 @@ The plugin is a `trusted-worker`: it runs its own Node.js code with your user ac
 
 ## Server projects (optional)
 
-Keep the project on a server (where your agents and git live) and still open, play and build it on this computer. The **Server projects** card on the Godot tab keeps a two-way live mirror of a server folder in a local folder (default `~/GodotMirrors/<name>`). Local projects work as before; nothing changes unless you add a mirror.
+Keep the project on a server (where your agents and git live) and still open, play and build it on this computer. The **Server folder** card on the Godot tab keeps a two-way live mirror of a server folder in a local folder (default `~/GodotMirrors/<name>`). Local projects work as before; nothing changes unless you add a mirror.
 
 1. Install [Mutagen](https://github.com/mutagen-io/mutagen/releases) on **this** computer only: put `mutagen` and `mutagen-agents.tar.gz` on `PATH` or in `~/.godot-builder/mutagen`. The server needs nothing extra beyond SSH key login.
 2. Enter `user@server`, the project folder on the server and, if you like, a new or empty local folder, then **Mirror**.
@@ -40,7 +40,7 @@ Keep the project on a server (where your agents and git live) and still open, pl
 
 ## Godot
 
-Pick the focused Orca project/worktree or enter a path. GLES3/Vulkan Play, Editor and Import are separate actions; only processes Godot Builder started are stopped.
+Choose the project folder on the **Project** card (folder dialog, typed path or a recent folder); it stays until you change it, whatever chat or Orca workspace is focused. In a git repository the card shows the branch and lets you switch to another worktree. For a project on a server, use the **Server folder** card below it. GLES3/Vulkan Play, Editor and Import are separate actions; only processes Godot Builder started are stopped.
 
 **Fresh Run / Snapshots** work on the real `user://` folder (`%APPDATA%\Godot\app_userdata\<name>`, `~/Library/Application Support/Godot/app_userdata/<name>`, `~/.local/share/godot/app_userdata/<name>`, or the custom user dir from `project.godot`). Fresh Run lists the actual files (size, modified time) so you tick what to delete; the files are snapshotted first and put back if the game fails to launch. Named snapshots (for example "Before Boss") live in `<project>/.game-ops-backups/snapshots`. *Restore* overwrites only the files in the snapshot; *Full Restore* also removes files created after it. A safety snapshot is taken before every restore or Fresh Run. `logs/`, `shader_cache/`, `vulkan/` and `.godot/` are never listed, copied or deleted; restore and Fresh Run are blocked while a Godot process for the project runs; every path is checked to stay inside `user://` (no traversal, no symlink escapes). Tests redirect the user data folder with `GAME_OPS_APPDATA_OVERRIDE`.
 
