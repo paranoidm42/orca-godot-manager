@@ -244,6 +244,11 @@ declare module 'orca' {
     'hosts.connect': { input: { target: string; serial: string }; output: { ok: boolean; message: string; localSerial: string | null } }
     'hosts.disconnect': { input: { target: string; serial: string }; output: { ok: boolean; message: string } }
     'hosts.restore': { output: { restored: boolean } }
+    'mirror.list': { output: { installed: boolean; installHint: string; defaultRoot: string; mirrors: import('./mirror').MirrorInfo[]; message: string } }
+    'mirror.add': { input: { target: string; remotePath: string; localPath?: string }; output: { ok: boolean; message: string; localPath: string | null } }
+    'mirror.pause': { input: { name: string }; output: { ok: boolean; message: string } }
+    'mirror.resume': { input: { name: string }; output: { ok: boolean; message: string } }
+    'mirror.remove': { input: { name: string }; output: { ok: boolean; message: string } }
     'web.inspect': { output: WebState }
     'web.build': { output: WebResult }
     'web.serve': { input: { action: 'start' | 'stop' }; output: WebResult }

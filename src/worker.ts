@@ -44,6 +44,7 @@ import { selectRemoteProvider, type RemoteOps, type RemoteProvider } from './rem
 import { AdbDeviceProvider, parseAdbDevices, resolveAndroidDevice } from './deviceProvider'
 import { createDeviceHosts, type HostsSaved } from './deviceHosts'
 import { createDeviceUpload, findLocalFiles } from './deviceUpload'
+import { createMirrors } from './mirror'
 import { createSaveOps, type SaveOps } from './saveOps'
 import { detectTests, testArgs } from './testRunner'
 import { detectTools, type ToolDetection, type ToolName } from './toolDetector'
@@ -1771,6 +1772,12 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   handle('hosts.connect', async (input?: { target?: string; serial?: string }) => getDeviceHosts(orca).connect(input?.target ?? '', input?.serial ?? ''))
   handle('hosts.disconnect', async (input?: { target?: string; serial?: string }) => getDeviceHosts(orca).disconnect(input?.target ?? '', input?.serial ?? ''))
   handle('hosts.restore', async () => ({ restored: await getDeviceHosts(orca).restore() }))
+  const mirrors = createMirrors({ env: childEnv() })
+  handle('mirror.list', async () => mirrors.list())
+  handle('mirror.add', async (input: Parameters<typeof mirrors.add>[0]) => mirrors.add(input))
+  handle('mirror.pause', async (input: { name: string }) => mirrors.pause(input.name))
+  handle('mirror.resume', async (input: { name: string }) => mirrors.resume(input.name))
+  handle('mirror.remove', async (input: { name: string }) => mirrors.remove(input.name))
   handle('web.inspect', async () => webState(orca))
   handle('web.build', async () => buildWeb(orca))
   handle('web.serve', async ({ action }) => serveWebBuild(orca, action === 'stop' ? 'stop' : 'start'))

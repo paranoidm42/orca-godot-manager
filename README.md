@@ -19,6 +19,18 @@ The plugin is a `trusted-worker`: it runs its own Node.js code with your user ac
 
 **Platforms:** developed and used on Windows. macOS and Linux paths exist in the code but have not been tried; reports are welcome. On Linux, "copy output" needs `wl-copy` or `xclip`.
 
+## Server projects (optional)
+
+Keep the project on a server (where your agents and git live) and still open, play and build it on this computer. The **Server projects** card on the Godot tab keeps a two-way live mirror of a server folder in a local folder (default `~/GodotMirrors/<name>`). Local projects work as before; nothing changes unless you add a mirror.
+
+1. Install [Mutagen](https://github.com/mutagen-io/mutagen/releases) on **this** computer only: put `mutagen` and `mutagen-agents.tar.gz` on `PATH` or in `~/.godot-builder/mutagen`. The server needs nothing extra beyond SSH key login.
+2. Enter `user@server`, the project folder on the server and, if you like, a new or empty local folder, then **Mirror**.
+3. Press **Open** and use the other cards as usual. **Pause** and **Remove** never delete local files.
+
+- `.git`, `.godot/`, `build/`, `android/build/` and `.game-ops-backups/` are not synced: git stays on the server and each side imports for itself. Signing credentials live in `.godot/`, so set them once in the mirror before a release build.
+- A file changed on both sides is reported as a conflict and neither copy is overwritten.
+- Do not put a mirror inside OneDrive, Dropbox or a similar synced folder.
+
 ## Settings (three cards)
 
 1. **Global Tools** - Godot, ADB and scrcpy executables. **Auto-Detect Tools** scans `PATH`, the Android SDK (`ANDROID_HOME`, `ANDROID_SDK_ROOT`, standard SDK folders) and standard Godot/scrcpy install folders. A path you type is never overwritten (`default < auto-detect < your setting`).

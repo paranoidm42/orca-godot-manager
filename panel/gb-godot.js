@@ -31,6 +31,7 @@
             <button type="button" class="gb-btn gb-btn-ghost" data-action="run-import">${GB.icon('download')}<span>Import</span></button>
           </div>
         </section>
+        <div data-role="mirrors"></div>
 
         <section class="gb-card">
           <div class="gb-card-head">
@@ -90,6 +91,8 @@
         <div data-role="fps"></div>
       </div>
     `;
+
+    GB.mirrorCard.mount(GB.q(root, '[data-role="mirrors"]'));
 
     root.addEventListener('click', (event) => {
       const target = event.target instanceof Element ? event.target : null;
