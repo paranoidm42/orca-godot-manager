@@ -154,9 +154,13 @@ test('add windows server uses powershell check', async () => {
       if (file === 'ssh') {
         sshCalls++;
         if (sshCalls === 1) return { code: 1 };
+        if (args[args.length - 1].startsWith('powershell -NoProfile -NonInteractive -EncodedCommand ')) {
+          return { code: 0, stdout: 'gb-present' };
+        }
         if (args[args.length - 1].startsWith('powershell ')) return { code: 0 };
         return { code: 1 };
       }
+      if (file === '/x/mutagen' && args[0] === 'version') return { code: 0, stdout: '0.18.1\n' };
       if (args[0] === 'sync' && args[1] === 'list') return { code: 0, stdout: '' };
       return { code: 0 };
     });
@@ -166,7 +170,49 @@ test('add windows server uses powershell check', async () => {
     const create = calls.find((c) => c[0] === '/x/mutagen' && c[1][0] === 'sync' && c[1][1] === 'create');
     assert.ok(create);
     assert.equal(create![1][create![1].length - 1], 'user@host:C:/Users/me/demo');
+    assert.equal(calls.some((c) => c[0] === 'scp'), false);
   } finally {
+    cleanup();
+  }
+});
+
+test('add windows server installs missing agent then syncs', async () => {
+  const { home, cleanup } = makeHome();
+  const tmp = mkdtempSync(path.join(tmpdir(), 'mutagen-dir-'));
+  try {
+    const mutagen = path.join(tmp, 'mutagen');
+    writeFileSync(mutagen, '');
+    writeFileSync(path.join(tmp, 'mutagen-agents.tar.gz'), '');
+    const local = path.join(home, 'GodotMirrors', 'demo');
+    let sshCalls = 0;
+    const { exec, calls } = fakeExec((file, args) => {
+      if (file === 'ssh') {
+        sshCalls++;
+        if (sshCalls === 1) return { code: 1 };
+        if (args[args.length - 1].startsWith('powershell -NoProfile -NonInteractive -EncodedCommand ')) {
+          return { code: 0, stdout: 'gb-missing' };
+        }
+        return { code: 0 };
+      }
+      if (file === 'tar') return { code: 0 };
+      if (file === 'scp') return { code: 0 };
+      if (file === mutagen && args[0] === 'version') return { code: 0, stdout: '0.18.1\n' };
+      if (args[0] === 'sync' && args[1] === 'list') return { code: 0, stdout: '' };
+      return { code: 0 };
+    });
+    const m = createMirrors(baseDeps(exec, home, mutagen));
+    const r = await m.add({ target: 'user@host', remotePath: 'C:\\Users\\me\\demo', localPath: local });
+    assert.equal(r.ok, true);
+    const scp = calls.find((c) => c[0] === 'scp');
+    assert.ok(scp);
+    assert.equal(
+      scp![1][scp![1].length - 1],
+      'user@host:.mutagen/agents/0.18.1/mutagen-agent.exe',
+    );
+    const create = calls.find((c) => c[0] === mutagen && c[1][0] === 'sync' && c[1][1] === 'create');
+    assert.ok(create);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
     cleanup();
   }
 });

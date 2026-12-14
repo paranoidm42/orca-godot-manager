@@ -4,6 +4,7 @@ import { existsSync, readdirSync, statSync, mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { windowsProjectCheck } from './mirrorWindows.ts';
+import { installWindowsAgent } from './mirrorAgent.ts';
 
 export type ExecResult = { code: number; stdout: string; stderr: string };
 export type Exec = (file: string, args: string[], env: NodeJS.ProcessEnv, timeoutMs: number, detachedOutput?: boolean) => Promise<ExecResult>;
@@ -325,11 +326,12 @@ export function createMirrors(deps: {
     const cmd = `test -f ${quotedPath}/project.godot`;
     const remote = (command: string) =>
       exec(sshExe(), ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', target, command], callEnv, 30000);
+    let isWindows = false;
     let sshRes = await remote(cmd);
     // A Windows server has no `test`: ask again in PowerShell. 255 means SSH itself failed.
     if (sshRes.code !== 0 && sshRes.code !== 255) {
       const windows = await remote(windowsProjectCheck(remotePath));
-      if (windows.code === 0 || windows.code === 1) sshRes = windows;
+      if (windows.code === 0 || windows.code === 1) { sshRes = windows; isWindows = true; }
     }
     if (sshRes.code === 1) {
       return { ok: false, message: `No project.godot in ${remotePath} on ${target}`, localPath: null };
@@ -371,6 +373,11 @@ export function createMirrors(deps: {
       };
     }
 
+    if (isWindows) {
+      const agent = await installWindowsAgent({ exec, env: callEnv, mutagen: mg, ssh: sshExe(), target, platform });
+      if (!agent.ok) return { ok: false, message: agent.message, localPath: null };
+    }
+
     const createRes = await exec(
       mg,
       [
@@ -399,7 +406,8 @@ export function createMirrors(deps: {
     );
     if (createRes.code !== 0) {
       const detail = lastNonEmptyLine(createRes.stderr) || lastNonEmptyLine(createRes.stdout) || 'Sync create failed';
-      return { ok: false, message: detail, localPath: null };
+      const hint = isWindows ? ' (A Windows server needs PowerShell as its SSH default shell; see the README.)' : '';
+      return { ok: false, message: detail + hint, localPath: null };
     }
     return {
       ok: true,

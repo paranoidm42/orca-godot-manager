@@ -993,8 +993,18 @@ async function startGodot(
   orca: OrcaWorkerApi,
   mode: 'gles3' | 'vulkan' | 'editor' | 'import',
   root: string,
-  executable: string
+  executable: string,
+  imported = false
 ): Promise<OperationResult> {
+  // A fresh clone or server mirror has no import cache: the game would show only its clear colour.
+  if (!imported && (mode === 'gles3' || mode === 'vulkan') && !existsSync(join(root, '.godot', 'global_script_class_cache.cfg'))) {
+    const first = await startGodot(orca, 'import', root, executable)
+    if (!first.ok) return first
+    owned.get('godot-import')?.child.once('close', (code) => {
+      if (code === 0) void startGodot(orca, mode, root, executable, true)
+    })
+    return { ...first, message: `Importing the project first; Play starts when it finishes.` }
+  }
   const id = `godot-${mode}`
   const args = ['--path', root]
   const labels = { gles3: 'GLES3 Play', vulkan: 'Vulkan Play', editor: 'Godot Editor', import: 'Import Project' }
