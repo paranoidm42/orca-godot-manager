@@ -88,8 +88,8 @@ test('exports APK and AAB through the configured Godot preset and installs only 
   const apk = androidArtifactPath(root, 'apk')
   const aab = androidArtifactPath(root, 'aab')
 
-  assert.equal(apk, 'C:\\games\\demo\\build\\game-ops.apk')
-  assert.equal(aab, 'C:\\games\\demo\\build\\game-ops.aab')
+  assert.equal(apk, join(root, 'build', 'game-ops.apk'))
+  assert.equal(aab, join(root, 'build', 'game-ops.aab'))
   assert.deepEqual(godotExportArgs(root, 'Android', apk, 'apk'), [
     '--headless',
     '--path',
