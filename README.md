@@ -5,7 +5,7 @@ Godot Builder is an Orca right-sidebar panel for local Godot development, with o
 ## Install
 
 ```
-orca plugin install <owner>/<repo>
+orca plugin install paranoidm42/orca-godot-manager
 ```
 
 The plugin is a `trusted-worker`: it runs its own Node.js code with your user account's access to the machine, so Orca asks you to approve it. Read the code first.
