@@ -15,7 +15,7 @@ const CAP = 1024 * 1024;
 const TARGET_RE = /^(?!-)[A-Za-z0-9._@:\[\]-]+$/;
 const NAME_RE = /^gb-[a-z0-9-]+$/;
 
-const defaultExec: Exec = (file, args, env, timeoutMs, detachedOutput) => {
+export const defaultExec: Exec = (file, args, env, timeoutMs, detachedOutput) => {
   return new Promise((resolve) => {
     let settled = false;
     let code = -1;

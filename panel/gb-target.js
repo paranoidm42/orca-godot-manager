@@ -3,7 +3,7 @@
   var containerEl = null;
   var lastHtml = '';
   var state = { resolution: null, busy: false };
-  var typedPath = '', picking = false, message = '';
+  var typedPath = '', picking = false, message = '', shownPath = '';
 
   function esc(v) { return GB.esc(v == null ? '' : String(v)); }
   function errText(e) { return (e && e.message) ? e.message : String(e); }
@@ -51,6 +51,8 @@
     var activePath = '';
     if (resolution) activePath = resolution.activePath || (active && active.path) || '';
     if (!activePath && active) activePath = active.path || '';
+
+    if (resolution && resolution.remote) h += '<div class="gb-small gb-muted">Git on ' + esc(resolution.remote) + '</div>';
 
     // Active path
     if (activePath) {
@@ -225,6 +227,8 @@
 
   function update(newState) {
     state = { resolution: newState.resolution, busy: newState.busy };
+    var next = (newState.resolution && newState.resolution.activePath) || '';
+    if (next !== shownPath) { shownPath = next; message = ''; }
     render();
   }
 

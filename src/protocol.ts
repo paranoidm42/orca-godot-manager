@@ -14,6 +14,7 @@ export interface ProjectResolution {
   projects: ProjectEntry[]
   activePath: string
   branch: string
+  remote?: string
 }
 
 export interface GodotProjectState {
