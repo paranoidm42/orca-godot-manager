@@ -4,6 +4,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createMirrors, type Exec } from './mirror.ts';
+import { windowsProjectCheck } from './mirrorWindows.ts';
 
 type Call = [file: string, args: string[], timeoutMs: number, detached: boolean];
 
@@ -138,9 +139,49 @@ test('add reports missing project.godot', async () => {
     assert.equal(r.ok, false);
     assert.match(r.message, /No project\.godot/);
     assert.equal(calls.some((c) => c[0] === '/x/mutagen' && c[1][0] === 'sync' && c[1][1] === 'create'), false);
+    assert.equal(calls.filter((c) => c[0] === 'ssh').length, 2);
   } finally {
     cleanup();
   }
+});
+
+test('add windows server uses powershell check', async () => {
+  const { home, cleanup } = makeHome();
+  try {
+    const local = path.join(home, 'GodotMirrors', 'demo');
+    let sshCalls = 0;
+    const { exec, calls } = fakeExec((file, args) => {
+      if (file === 'ssh') {
+        sshCalls++;
+        if (sshCalls === 1) return { code: 1 };
+        if (args[args.length - 1].startsWith('powershell ')) return { code: 0 };
+        return { code: 1 };
+      }
+      if (args[0] === 'sync' && args[1] === 'list') return { code: 0, stdout: '' };
+      return { code: 0 };
+    });
+    const m = createMirrors(baseDeps(exec, home));
+    const r = await m.add({ target: 'user@host', remotePath: 'C:\\Users\\me\\demo', localPath: local });
+    assert.equal(r.ok, true);
+    const create = calls.find((c) => c[0] === '/x/mutagen' && c[1][0] === 'sync' && c[1][1] === 'create');
+    assert.ok(create);
+    assert.equal(create![1][create![1].length - 1], 'user@host:C:/Users/me/demo');
+  } finally {
+    cleanup();
+  }
+});
+
+test('windowsProjectCheck quotes and encodes path', async () => {
+  const { exec, calls } = fakeExec(() => ({ code: 0 }));
+  const m = createMirrors(baseDeps(exec, '/tmp'));
+  (m as any).windowsProjectCheck ??= windowsProjectCheck;
+  const cmd = windowsProjectCheck("~/a b/it's");
+  assert.ok(cmd.startsWith('powershell '));
+  const b64 = cmd.trim().split(' ').pop()!;
+  const decoded = Buffer.from(b64, 'base64').toString('utf16le');
+  assert.ok(decoded.includes(`'~/a b/it''s'`));
+  assert.ok(decoded.includes('USERPROFILE'));
+  void calls;
 });
 
 test('add success calls sync create', async () => {

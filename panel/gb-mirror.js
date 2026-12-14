@@ -145,6 +145,7 @@
     busy = true;
     render();
     try {
+      await loadDraft();
       await refreshHosts();
       await refreshList();
     } catch (e) {
@@ -156,6 +157,24 @@
       render();
     }
     startRefreshTimer();
+  }
+
+  // Orca rebuilds the panel when you switch pages, so the form is kept in plugin storage.
+  var draftTimer = null;
+  function saveDraft() {
+    clearTimeout(draftTimer);
+    draftTimer = setTimeout(function () {
+      GB.rpc('mirror.draft', { draft: { server: serverValue, folder: folderValue, local: localValue, expanded: expanded } }).catch(function () {});
+    }, 300);
+  }
+  async function loadDraft() {
+    try {
+      var res = await GB.rpc('mirror.draft', {});
+      var d = res && res.draft;
+      if (!d) return;
+      serverValue = d.server || ''; folderValue = d.folder || ''; localValue = d.local || '';
+      expanded = !!d.expanded;
+    } catch (_) {}
   }
 
   function startRefreshTimer() {
@@ -182,6 +201,7 @@
 
     if (action === 'expand') {
       expanded = true;
+      saveDraft();
       render();
       return;
     }
@@ -201,7 +221,7 @@
         var data = { target: srv, remotePath: folder };
         if (local) data.localPath = local;
         var res = await GB.rpc('mirror.add', data, 120000);
-        serverValue = ''; folderValue = ''; localValue = '';
+        if (res && res.ok) { serverValue = ''; folderValue = ''; localValue = ''; saveDraft(); }
         await refreshHosts();
         await refreshList();
         expanded = true;
@@ -262,6 +282,8 @@
       if (label === 'Mirror server') serverValue = t.value;
       else if (label === 'Server folder') folderValue = t.value;
       else if (label === 'Local folder') localValue = t.value;
+      else return;
+      saveDraft();
     });
     container.addEventListener('keydown', function (e) {
       if (e.key !== 'Enter') return;

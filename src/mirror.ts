@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, statSync, mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
+import { windowsProjectCheck } from './mirrorWindows.ts';
 
 export type ExecResult = { code: number; stdout: string; stderr: string };
 export type Exec = (file: string, args: string[], env: NodeJS.ProcessEnv, timeoutMs: number, detachedOutput?: boolean) => Promise<ExecResult>;
@@ -281,9 +282,11 @@ export function createMirrors(deps: {
       return { ok: false, message: 'Invalid target', localPath: null };
     }
     let remotePath = (input.remotePath ?? '').trim();
+    // Windows servers: accept C:\dir and ~\dir as pasted.
+    if (/^([A-Za-z]:|~)\\/.test(remotePath)) remotePath = remotePath.replace(/\\/g, '/');
     remotePath = remotePath.replace(/\/+$/, '');
-    if (!remotePath.startsWith('~/') && !remotePath.startsWith('/')) {
-      return { ok: false, message: 'Remote path must start with ~/ or /', localPath: null };
+    if (!/^(~\/|\/|[A-Za-z]:\/)/.test(remotePath)) {
+      return { ok: false, message: 'Remote path must start with ~/, / or a drive like C:\\', localPath: null };
     }
     if (/[\u0000-\u001f\u007f]/.test(remotePath)) {
       return { ok: false, message: 'Remote path contains control characters', localPath: null };
@@ -320,12 +323,14 @@ export function createMirrors(deps: {
 
     const quotedPath = quoteRemote(remotePath);
     const cmd = `test -f ${quotedPath}/project.godot`;
-    const sshRes = await exec(
-      sshExe(),
-      ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', target, cmd],
-      callEnv,
-      30000,
-    );
+    const remote = (command: string) =>
+      exec(sshExe(), ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', target, command], callEnv, 30000);
+    let sshRes = await remote(cmd);
+    // A Windows server has no `test`: ask again in PowerShell. 255 means SSH itself failed.
+    if (sshRes.code !== 0 && sshRes.code !== 255) {
+      const windows = await remote(windowsProjectCheck(remotePath));
+      if (windows.code === 0 || windows.code === 1) sshRes = windows;
+    }
     if (sshRes.code === 1) {
       return { ok: false, message: `No project.godot in ${remotePath} on ${target}`, localPath: null };
     }

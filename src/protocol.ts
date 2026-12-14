@@ -245,6 +245,7 @@ declare module 'orca' {
     'hosts.disconnect': { input: { target: string; serial: string }; output: { ok: boolean; message: string } }
     'hosts.restore': { output: { restored: boolean } }
     'mirror.list': { output: { installed: boolean; installHint: string; defaultRoot: string; mirrors: import('./mirror').MirrorInfo[]; message: string } }
+    'mirror.draft': { input: { draft?: { [key: string]: string | boolean } }; output: { draft: unknown } }
     'mirror.add': { input: { target: string; remotePath: string; localPath?: string }; output: { ok: boolean; message: string; localPath: string | null } }
     'mirror.pause': { input: { name: string }; output: { ok: boolean; message: string } }
     'mirror.resume': { input: { name: string }; output: { ok: boolean; message: string } }

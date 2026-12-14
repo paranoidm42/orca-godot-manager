@@ -1773,6 +1773,10 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   handle('hosts.disconnect', async (input?: { target?: string; serial?: string }) => getDeviceHosts(orca).disconnect(input?.target ?? '', input?.serial ?? ''))
   handle('hosts.restore', async () => ({ restored: await getDeviceHosts(orca).restore() }))
   const mirrors = createMirrors({ env: childEnv() })
+  handle('mirror.draft', async (input?: { draft?: { [key: string]: string | boolean } }) => {
+    if (input?.draft) await orca.storage.set('mirrorDraft', input.draft)
+    return { draft: (await orca.storage.get('mirrorDraft')) ?? null }
+  })
   handle('mirror.list', async () => mirrors.list())
   handle('mirror.add', async (input: Parameters<typeof mirrors.add>[0]) => mirrors.add(input))
   handle('mirror.pause', async (input: { name: string }) => mirrors.pause(input.name))
