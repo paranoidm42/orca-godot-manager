@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Godot Builder</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div id="gb-root" class="gb-root">
+    <header class="gb-header">
+      <div class="gb-brand">
+        <span class="gb-brand-logo" data-icon="godot"></span>
+        <div>
+          <div class="gb-brand-title">Godot Builder</div>
+          <div class="gb-brand-sub">Run · Build · Deploy</div>
+        </div>
+      </div>
+    </header>
+
+    <nav id="gb-tabs" class="gb-tabs" role="tablist" aria-label="Godot Builder view">
+      <button type="button" role="tab" class="gb-tab is-active" data-view="godot" aria-selected="true">
+        <span data-icon="godot"></span><span>Godot</span>
+      </button>
+      <button type="button" role="tab" class="gb-tab" data-view="android" aria-selected="false">
+        <span data-icon="android"></span><span>Android</span>
+        <span class="gb-tab-count" data-role="android-count" hidden></span>
+      </button>
+      <button type="button" role="tab" class="gb-tab" data-view="web" aria-selected="false">
+        <span data-icon="globe"></span><span>Web</span>
+      </button>
+      <button type="button" role="tab" class="gb-tab" data-view="settings" aria-selected="false">
+        <span data-icon="gear"></span><span>Settings</span>
+      </button>
+    </nav>
+
+    <div id="gb-notice" class="gb-notice" aria-live="polite"></div>
+
+    <main class="gb-main">
+      <section id="gb-view-godot" class="gb-view" role="tabpanel" aria-label="Godot"></section>
+      <section id="gb-view-android" class="gb-view" role="tabpanel" aria-label="Android" hidden></section>
+      <section id="gb-view-web" class="gb-view" role="tabpanel" aria-label="Web" hidden></section>
+      <section id="gb-view-settings" class="gb-view" role="tabpanel" aria-label="Settings" hidden></section>
+      <div id="gb-console"></div>
+    </main>
+
+    <footer id="gb-statusbar" class="gb-statusbar">
+      <span class="gb-status-item">
+        <span data-role="conn-dot" class="gb-dot gb-dot-off"></span>
+        <span data-role="conn">disconnected</span>
+      </span>
+      <span class="gb-status-item" data-role="devices">0 device(s)</span>
+      <span class="gb-status-item" data-role="running">0 running</span>
+      <span class="gb-status-item gb-path" data-role="target"></span>
+      <span class="gb-status-item" data-role="busy" hidden>Working…</span>
+      <span class="gb-status-spacer"></span>
+      <span class="gb-status-item gb-mono">v0.2.0</span>
+    </footer>
+  </div>
+
+  <script src="./gb-logic.js"></script>
+  <script src="./gb-core.js"></script>
+  <script src="./gb-actions.js"></script>
+  <script src="./gb-console.js"></script>
+  <script src="./gb-godot.js"></script>
+  <script src="./gb-hosts.js"></script>
+  <script src="./gb-drop.js"></script>
+  <script src="./gb-android.js"></script>
+  <script src="./gb-web.js"></script>
+  <script src="./gb-settings.js"></script>
+  <script src="./gb-app.js"></script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "name": "godot-builder",
+  "version": "0.2.0",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "types": "orca plugin types .",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "orca plugin test ."
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.0",
+    "typescript": "^7.0.2"
+  }
+}

@@ -1,0 +1,117 @@
+{
+  "manifestVersion": 2,
+  "id": "remote-ops",
+  "name": "Godot Builder",
+  "version": "0.2.0",
+  "description": "Local Godot development, Web build with a local test server, and optional Android build/device workflows.",
+  "engines": {
+    "orca": ">=1.4.247"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "contributes": {
+    "panels": [
+      {
+        "id": "remote-ops",
+        "title": "Godot Builder",
+        "icon": "blocks",
+        "entry": "panel/index.html",
+        "ui": "html"
+      }
+    ],
+    "commands": [
+      {
+        "id": "remoteOps.startEmulator",
+        "title": "Godot Builder: Start Remote AVD"
+      },
+      {
+        "id": "remoteOps.stopEmulator",
+        "title": "Godot Builder: Stop Remote AVD"
+      },
+      {
+        "id": "remoteOps.restartTunnel",
+        "title": "Godot Builder: Restart ADB Tunnel"
+      }
+    ],
+    "settings": [
+      {
+        "key": "godotExecutable",
+        "type": "string",
+        "title": "Godot Executable (empty = auto-detect)",
+        "default": ""
+      },
+      {
+        "key": "adbPath",
+        "type": "string",
+        "title": "ADB Executable (empty = auto-detect)",
+        "default": ""
+      },
+      {
+        "key": "scrcpyPath",
+        "type": "string",
+        "title": "scrcpy Executable (empty = auto-detect)",
+        "default": ""
+      },
+      {
+        "key": "defaultProjectRoot",
+        "type": "string",
+        "title": "Default Project Root (optional fallback)",
+        "default": ""
+      },
+      {
+        "key": "packageName",
+        "type": "string",
+        "title": "Android Package (fallback; empty = read from export preset)",
+        "default": ""
+      },
+      {
+        "key": "exportPreset",
+        "type": "string",
+        "title": "Android Export Preset (fallback; empty = read from export_presets.cfg)",
+        "default": ""
+      },
+      {
+        "key": "webExportPreset",
+        "type": "string",
+        "title": "Web Export Preset (fallback; empty = read from export_presets.cfg)",
+        "default": ""
+      },
+      {
+        "key": "remoteEnabled",
+        "type": "boolean",
+        "title": "Enable Remote SSH AVD",
+        "default": false
+      },
+      {
+        "key": "remoteDeviceTarget",
+        "type": "string",
+        "title": "Remote Device SSH Target (user@host)",
+        "default": ""
+      },
+      {
+        "key": "remoteAvdName",
+        "type": "string",
+        "title": "Remote AVD Name",
+        "default": ""
+      },
+      {
+        "key": "remoteEmulatorBinary",
+        "type": "string",
+        "title": "Remote Emulator Binary",
+        "default": ""
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "settings:own"
+    },
+    {
+      "kind": "storage:own"
+    },
+    {
+      "kind": "workspace:read"
+    }
+  ]
+}

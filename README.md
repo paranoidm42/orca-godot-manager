@@ -1,0 +1,66 @@
+# Godot Builder
+
+Godot Builder is an Orca right-sidebar panel for local Godot development, with optional Web and Android build controls. It is **zero-config**: it discovers your tools and project settings and only asks for values it cannot find. The Godot view works without ADB, SSH or a device.
+
+## Install
+
+```
+orca plugin install <owner>/<repo>
+```
+
+The plugin is a `trusted-worker`: it runs its own Node.js code with your user account's access to the machine, so Orca asks you to approve it. Read the code first.
+
+## Requirements
+
+- Orca 1.4.247 or newer.
+- Godot 4 for the project you work on. Web and Android builds need the matching export templates and an export preset.
+- Android (optional): Android platform-tools (`adb`), the Android SDK and JDK that Godot's Android export needs, and optionally `scrcpy`.
+- Device servers and the remote emulator (optional): a **Linux** server reachable with OpenSSH **key** login (no password prompts, host already in `known_hosts`), with `bash` and `adb` on `PATH` or in `~/Android/Sdk/platform-tools`. The emulator also needs KVM and an existing AVD.
+
+**Platforms:** developed and used on Windows. macOS and Linux paths exist in the code but have not been tried; reports are welcome. On Linux, "copy output" needs `wl-copy` or `xclip`.
+
+## Settings (three cards)
+
+1. **Global Tools** - Godot, ADB and scrcpy executables. **Auto-Detect Tools** scans `PATH`, the Android SDK (`ANDROID_HOME`, `ANDROID_SDK_ROOT`, standard SDK folders) and standard Godot/scrcpy install folders. A path you type is never overwritten (`default < auto-detect < your setting`).
+2. **Project Settings** - read from the selected project: app name and `user://` folder from `project.godot`; Android package (`package/unique_name`), Android preset, Web preset and Web output folder from `export_presets.cfg`. Leave a field empty to use the auto value; a value you type is saved to `.godot-builder.json` in the project (`default < legacy global setting < auto-discovery < .godot-builder.json`). Optional **Custom Web build command** replaces the built-in Web export.
+3. **Remote SSH AVD** - off by default. When off, the Remote card and *Test SSH Connection* are hidden and the Android checklist counts only local requirements (Godot, export preset, package, ADB, device). When on, set the SSH target (`user@192.168.1.10`), AVD name (`pixel_api35`) and the emulator path on the remote host. Users who already had an SSH target configured keep the feature on after upgrading.
+
+## Godot
+
+Pick the focused Orca project/worktree or enter a path. GLES3/Vulkan Play, Editor and Import are separate actions; only processes Godot Builder started are stopped.
+
+**Fresh Run / Snapshots** work on the real `user://` folder (`%APPDATA%\Godot\app_userdata\<name>`, `~/Library/Application Support/Godot/app_userdata/<name>`, `~/.local/share/godot/app_userdata/<name>`, or the custom user dir from `project.godot`). Fresh Run lists the actual files (size, modified time) so you tick what to delete; the files are snapshotted first and put back if the game fails to launch. Named snapshots (for example "Before Boss") live in `<project>/.game-ops-backups/snapshots`. *Restore* overwrites only the files in the snapshot; *Full Restore* also removes files created after it. A safety snapshot is taken before every restore or Fresh Run. `logs/`, `shader_cache/`, `vulkan/` and `.godot/` are never listed, copied or deleted; restore and Fresh Run are blocked while a Godot process for the project runs; every path is checked to stay inside `user://` (no traversal, no symlink escapes). Tests redirect the user data folder with `GAME_OPS_APPDATA_OVERRIDE`.
+
+**Tests** - gdUnit4 (`addons/gdUnit4`) and GUT (`addons/gut`) are detected; the suite list is built from the real `tests/` (or `test/`) folders. Without a runner the card says "No test runner detected". Output is summarized as passed, errors, failures and orphans. Console output is rate-limited, and `PERF fps=...` lines feed a bounded FPS series with a chart and per-run history. Godot opens in its own window; Orca panels cannot embed it.
+
+## Web
+
+Build Web runs `godot --headless --import`, then `godot --headless --export-release "<Web preset>" <output>/index.html`. The output folder is one setting (default `build/web`). With a **Custom Web build command** (for example `bash tools/web_build.sh`) that command runs instead, in the project folder, with `GODOT`, `WEB_OUTPUT_DIR` and `WEB_PRESET` set; on Windows a leading `bash`/`sh` is run with Git Bash directly. Builds run in the background with a progress timer. Serve locally starts a static server on `127.0.0.1` only (port 8060 or the next free one) with the wasm MIME type and COOP/COEP headers, no directory listing and path-traversal protection.
+
+## Android
+
+Default workflow is local USB/ADB. Build APK/AAB through the project's Android preset (saved under `build/`), install only the APK, launch/stop/uninstall the package, scrcpy, screenshot, keep-awake and Godot/GLES3 logcat. With Remote SSH AVD on, start/stop the remote emulator and the ADB tunnel through your OpenSSH setup (batch mode); only the tunnel process Godot Builder started is stopped. The tunnel and the remote emulator keep running when the plugin worker or Orca exits, until you press Stop. No SSH credentials are read or stored.
+
+**File drop box**: drag files onto the box in *Device tools* to copy them to the phone's `Download` folder. APKs are copied too, never installed. Large files go through Orca's message limit slowly, so the worker first looks for the same file (name, size, modified time) in the project, `~/Downloads` and your home folder and, after comparing its first bytes, pushes it straight from disk. Screenshots are saved to `~/Downloads`.
+
+**Device servers**: add any number of `user@host` machines in Settings, then on the Android tab scan the devices attached to their `adb`, and connect one so it appears in the local `adb` as `127.0.0.1:16000` and up. A USB phone is switched to network adb (`adb tcpip`) while connected, which also opens that port on the phone's Wi-Fi; **Disconnect** switches it back to USB.
+
+## Develop and validate
+
+```
+npm install
+orca plugin types .
+npm run typecheck
+npm test
+orca plugin validate .
+orca plugin dev load .
+orca plugin dev reload .
+```
+
+Pure modules (`projectParser`, `exportPresetParser`, `toolDetector`, `configResolver`, `saveSnapshotManager`, `exportRunner`, `testRunner`, `remoteProvider`, `deviceProvider`) take narrow ports from `src/ports.ts` and have no direct `fs`/`os`/`child_process` access.
+
+The visible plugin and panel title are **Godot Builder**; the stable plugin/panel id remains `remote-ops`.
+
+## License
+
+MIT, see [LICENSE](LICENSE).

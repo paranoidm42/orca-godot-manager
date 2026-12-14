@@ -1,0 +1,6 @@
+node_modules/
+.orca/
+out.txt
+.agents/
+.swarm-graph/
+node_trace.*.log
