@@ -53,7 +53,7 @@
       stop('Select a device first');
       return;
     }
-    if (!document.body.contains(container) || GB.state.view !== 'android') {
+    if (!document.body.contains(container) || GB.state.view !== 'screen') {
       schedule(500, tick);
       return;
     }
@@ -193,24 +193,47 @@
 
   function render() {
     var h = '';
-    h += '<div class="gb-card-head"><div class="gb-card-title">' + GB.icon('eye') + ' Live view</div>';
-    h += '<div class="gb-card-sub">Mirror the phone inside this panel. Click to tap, drag to swipe. About 1 frame per second over a tunnel.</div></div>';
+    h += '<div class="gb-card-head"><div class="gb-card-title">' + GB.icon('eye') + ' Screen</div>';
+    h += '<div class="gb-card-sub">Mirror the phone here. Click to tap, drag to swipe. Slow over a tunnel, fast over USB.</div></div>';
     h += '<div class="gb-row gb-wrap">';
     h += '<button class="' + (running ? 'gb-btn gb-btn-sm gb-btn-danger' : 'gb-btn gb-btn-sm gb-btn-primary') + '" data-action="toggle">';
     h += running ? (GB.icon('stop') + ' Stop') : (GB.icon('play') + ' Start');
     h += '</button>';
     h += '<span class="gb-small gb-muted" data-role="status"></span>';
     h += '</div>';
-    h += '<div class="gb-live-wrap" style="text-align:center">';
+    h += '<div style="display:flex;gap:10px;align-items:flex-start">';
+    h += '<div class="gb-live-wrap" style="flex:1 1 auto;min-width:0;text-align:center">';
     h += '<img data-role="screen" alt="Phone screen" draggable="false" style="max-width:100%;max-height:72vh;border-radius:8px;touch-action:none;cursor:pointer;display:none;user-select:none">';
     h += '</div>';
+    h += '<div class="gb-live-keys" style="display:grid;gap:6px;width:76px;flex:0 0 76px">';
+    h += '<button class="gb-btn gb-btn-ghost gb-btn-sm" data-action="key" data-key="home">Home</button>';
+    h += '<button class="gb-btn gb-btn-ghost gb-btn-sm" data-action="key" data-key="back">Back</button>';
+    h += '<button class="gb-btn gb-btn-ghost gb-btn-sm" data-action="key" data-key="recents">Recents</button>';
+    h += '<button class="gb-btn gb-btn-ghost gb-btn-sm" data-action="key" data-key="menu">Menu</button>';
+    h += '<button class="gb-btn gb-btn-ghost gb-btn-sm" data-action="key" data-key="rotate">Rotate</button>';
+    h += '<button class="gb-btn gb-btn-ghost gb-btn-sm" data-action="key" data-key="auto-rotate">Auto</button>';
+    h += '<button class="gb-btn gb-btn-ghost gb-btn-sm" data-action="key" data-key="power">Power</button>';
+    h += '<button class="gb-btn gb-btn-ghost gb-btn-sm" data-action="key" data-key="volume-up">Vol +</button>';
+    h += '<button class="gb-btn gb-btn-ghost gb-btn-sm" data-action="key" data-key="volume-down">Vol −</button>';
+    h += '</div></div>';
     GB.setHtml(container, h);
     btnEl = container.querySelector('button[data-action="toggle"]');
     statusEl = container.querySelector('[data-role="status"]');
     imgEl = container.querySelector('[data-role="screen"]');
   }
 
+  function pressKey(key) {
+    var serial = GB.state.androidSerial;
+    if (!serial) { if (statusEl) statusEl.textContent = 'Select a device first'; return; }
+    GB.rpc('android.key', { key: key, serial: serial }, 15000).then(function (r) {
+      if (statusEl) statusEl.textContent = (r && r.message) || '';
+      requestSoon();
+    }, function (err) { if (statusEl) statusEl.textContent = (err && err.message) || String(err); });
+  }
+
   function onClick(e) {
+    var kb = e.target && e.target.closest ? e.target.closest('button[data-action="key"]') : null;
+    if (kb) { pressKey(kb.getAttribute('data-key')); return; }
     var btn = e.target && e.target.closest ? e.target.closest('button[data-action="toggle"]') : null;
     if (!btn) return;
     onToggle();
@@ -231,4 +254,6 @@
   }
 
   GB.liveView = { mount: mount };
+  GB.views = GB.views || {};
+  GB.views.screen = { mount: function (el) { var card = document.createElement('div'); el.appendChild(card); mount(card); } };
 })();

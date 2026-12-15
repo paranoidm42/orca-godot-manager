@@ -131,7 +131,7 @@ div[data-role]:empty:not(.gb-console-body) {
 
 .gb-tabs {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 2px;
   padding: 3px;
   background: var(--gb-surface);
@@ -149,8 +149,8 @@ div[data-role]:empty:not(.gb-console-body) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  padding: 7px 4px;
+  gap: 5px;
+  padding: 7px 2px;
   border-radius: 7px;
   white-space: nowrap;
   overflow: hidden;
@@ -1104,7 +1104,7 @@ div[data-role]:empty:not(.gb-console-body) {
     gap: 4px;
   }
 
-  /* four labels plus icons do not fit; labels win */
+  /* five labels plus icons do not fit; labels win */
   .gb-tab [data-icon] {
     display: none;
   }

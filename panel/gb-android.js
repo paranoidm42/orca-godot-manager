@@ -19,7 +19,6 @@
           </div>
           <div data-role="devices"></div>
         </div>
-        <div data-role="live"></div>
         <div class="gb-card">
           <div class="gb-card-head">
             <div class="gb-card-title">Device tools</div>
@@ -29,17 +28,6 @@
             <button type="button" class="gb-btn gb-btn-ghost gb-btn-sm" data-action="screencap">${GB.icon('camera')}<span>Screenshot</span></button>
             <button type="button" class="gb-btn gb-btn-ghost gb-btn-sm" data-action="keep-awake"><span data-role="awake-label">Keep Awake</span></button>
             <button type="button" class="gb-btn gb-btn-ghost gb-btn-sm" data-action="logcat">${GB.icon('terminal')}<span data-role="logcat-label">Godot / GLES3 logcat</span></button>
-          </div>
-          <div class="gb-row gb-wrap" data-role="device-keys">
-            <button type="button" class="gb-btn gb-btn-ghost gb-btn-sm" data-action="key" data-key="home">Home</button>
-            <button type="button" class="gb-btn gb-btn-ghost gb-btn-sm" data-action="key" data-key="back">Back</button>
-            <button type="button" class="gb-btn gb-btn-ghost gb-btn-sm" data-action="key" data-key="recents">Recents</button>
-            <button type="button" class="gb-btn gb-btn-ghost gb-btn-sm" data-action="key" data-key="menu">Menu</button>
-            <button type="button" class="gb-btn gb-btn-ghost gb-btn-sm" data-action="key" data-key="rotate">Rotate</button>
-            <button type="button" class="gb-btn gb-btn-ghost gb-btn-sm" data-action="key" data-key="auto-rotate">Auto-rotate</button>
-            <button type="button" class="gb-btn gb-btn-ghost gb-btn-sm" data-action="key" data-key="power">Power</button>
-            <button type="button" class="gb-btn gb-btn-ghost gb-btn-sm" data-action="key" data-key="volume-up">Vol +</button>
-            <button type="button" class="gb-btn gb-btn-ghost gb-btn-sm" data-action="key" data-key="volume-down">Vol −</button>
           </div>
           <div data-role="tool-hints"></div>
           <div data-role="drop"></div>
@@ -96,7 +84,6 @@
     `
 
     GB.hostsCard.mount(GB.q(root, '[data-role="hosts"]'))
-    GB.liveView.mount(GB.q(root, '[data-role="live"]'))
     GB.dropZone.mount(GB.q(root, '[data-role="drop"]'))
 
     root.addEventListener('click', (event) => {
@@ -155,13 +142,6 @@
       if (action === 'scrcpy') {
         const serial = GB.state.androidSerial
         GB.actions.androidAction('scrcpy', () => GB.rpc('android.scrcpy', { serial }))
-        return
-      }
-
-      if (action === 'key') {
-        const serial = GB.state.androidSerial
-        const key = el.getAttribute('data-key')
-        GB.actions.androidAction('key', () => GB.rpc('android.key', { key, serial }))
         return
       }
 
@@ -344,7 +324,6 @@
 
     disableAction('scrcpy', busy || gates.scrcpy !== null)
     disableAction('screencap', busy || gates.device !== null)
-    root.querySelectorAll('[data-action="key"]').forEach((b) => GB.setDisabled(b, busy || gates.device !== null))
     disableAction('keep-awake', busy || gates.device !== null)
     disableAction('logcat', busy || gates.device !== null)
 

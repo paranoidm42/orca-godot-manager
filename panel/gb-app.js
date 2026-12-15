@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  const VIEW_NAMES = ['godot', 'android', 'web', 'settings'];
+  const VIEW_NAMES = ['godot', 'android', 'screen', 'web', 'settings'];
   let initialized = false;
 
   function onlineDeviceCount(state) {
@@ -96,7 +96,7 @@
       });
 
       const consoleEl = document.getElementById('gb-console');
-      if (consoleEl) GB.show(consoleEl, state.view !== 'settings');
+      if (consoleEl) GB.show(consoleEl, state.view !== 'settings' && state.view !== 'screen');
       if (GB.console && typeof GB.console.update === 'function') {
         GB.console.update(state);
       }
@@ -139,7 +139,7 @@
 
     GB.set({ view: view, notice: null });
 
-    if ((view === 'android' || view === 'settings') && GB.actions && typeof GB.actions.refreshAndroid === 'function') {
+    if ((view === 'android' || view === 'screen' || view === 'settings') && GB.actions && typeof GB.actions.refreshAndroid === 'function') {
       GB.actions.refreshAndroid();
     } else if (view === 'web' && GB.actions && typeof GB.actions.refreshWeb === 'function') {
       GB.actions.refreshWeb();
