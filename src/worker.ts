@@ -57,6 +57,7 @@ import { installServerSkill } from './skillRemote'
 import { pressDeviceKey } from './deviceKeys'
 import { isSerial, touchArgs } from './deviceScreen'
 import { downscalePng } from './pngDownscale'
+import { createScreenStream } from './screenStream'
 import { resolveTools, PROJECT_DEFAULTS, type ProjectConfig } from './configResolver'
 import { discoverProject, loadProjectConfig, saveProjectOverride } from './projectService'
 
@@ -1706,6 +1707,19 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     }
     return { ok: false, message: 'Frame is too large to show.' }
   })
+  let streamAdb = 'adb'
+  const screenStream = createScreenStream({
+    spawn: (args) => spawn(streamAdb, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }),
+    post: (batch) => orca.panels.post('screen.chunks', batch)
+  })
+  handle('android.streamStart', async (input: { serial?: string }) => {
+    streamAdb = (await settings(orca)).adbPath
+    const serial = input?.serial ?? ''
+    if (screenStream.running() === serial) return screenStream.start(serial)
+    // Smaller frames keep each key frame under the 256 KiB event limit; screenrecord needs multiples of 16.
+    return screenStream.start(serial, await streamSize(streamAdb, serial))
+  })
+  handle('android.streamStop', async () => { screenStream.stop(); return { ok: true, message: 'Stopped' } })
   handle('android.touch', async (input: { serial?: string; kind: string; x: number; y: number; x2?: number; y2?: number; ms?: number }) => {
     const args = touchArgs(input)
     if (!isSerial(input.serial) || !args) return { ok: false, message: 'Invalid touch.' }
@@ -1775,3 +1789,18 @@ export async function deactivate(): Promise<void> {
 
 export { gdUnitArgs, getSummary, parseAdbDevices, parseGitWorktrees, resolveGodotExecutable, resolveProjects }
 export { resolveAndroidDevice }
+
+async function streamSize(adb: string, serial: string): Promise<string> {
+  if (!/^(?!-)[A-Za-z0-9._:-]+$/.test(serial)) return ''
+  const size = await run(adb, ['-s', serial, 'shell', 'wm size'], undefined, 8000)
+  const m = size.stdout.match(/(\d+)x(\d+)/)
+  if (!m) return ''
+  let w = Number(m[1])
+  let h = Number(m[2])
+  const rot = await run(adb, ['-s', serial, 'shell', 'dumpsys input | grep -m1 SurfaceOrientation'], undefined, 8000)
+  const o = rot.stdout.match(/SurfaceOrientation:\s*(\d)/)
+  if (o && Number(o[1]) % 2 === 1) [w, h] = [h, w]
+  const scale = Math.min(1, 1280 / Math.max(w, h))
+  const even = (v: number) => Math.max(16, Math.round((v * scale) / 16) * 16)
+  return `${even(w)}x${even(h)}`
+}

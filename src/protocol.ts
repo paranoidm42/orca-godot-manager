@@ -242,6 +242,8 @@ declare module 'orca' {
     'android.package': { input: { action: 'launch' | 'stop' | 'uninstall'; serial?: string }; output: AndroidResult }
     'android.scrcpy': { input: { serial?: string }; output: AndroidResult }
     'android.key': { input: { key: string; serial?: string }; output: AndroidResult }
+    'android.streamStart': { input: { serial?: string }; output: { ok: boolean; message: string } }
+    'android.streamStop': { output: { ok: boolean; message: string } }
     'android.frame': { input: { serial?: string }; output: { ok: boolean; message: string; image?: string; width?: number; height?: number } }
     'android.touch': { input: { serial?: string; kind: string; x: number; y: number; x2?: number; y2?: number; ms?: number }; output: { ok: boolean; message: string } }
     'android.upload': { input: { id: string; serial: string; name: string; size: number; offset: number; data: string; modified?: number }; output: { ok: boolean; message: string; state: 'receiving' | 'working' | 'done' | 'failed'; received: number; direct?: boolean } }
@@ -272,6 +274,7 @@ declare module 'orca' {
   }
   interface PluginPanelEvents {
     'game.output': GameOutput
+    'screen.chunks': { serial: string; items?: { key: boolean; ts: number; data: string; codec?: string }[]; error?: string }
     'game.process': GameProcess
   }
 }
