@@ -24,7 +24,7 @@ The plugin is a `trusted-worker`: it runs its own Node.js code with your user ac
 Keep the project on a server (where your agents and git live) and still open, play and build it on this computer. The **Server folder** card on the Godot tab mirrors a server folder into a local folder (default `~/GodotMirrors/<name>`). By default the copy is **one-way**: server changes arrive, local changes are overwritten and never reach the server. Choose **two-way** when adding if you also edit here. Local projects work as before; nothing changes unless you add a mirror.
 
 1. Install [Mutagen](https://github.com/mutagen-io/mutagen/releases) on **this** computer only: put `mutagen` and `mutagen-agents.tar.gz` on `PATH` or in `~/.godot-builder/mutagen`. The server needs nothing extra beyond SSH key login.
-2. Enter `user@server`, the project folder on the server and, if you like, a new or empty local folder, then **Mirror**.
+2. Enter `user@server` (and a port or key file if the server needs one; the plugin saves them as a `gb-…` entry in `~/.ssh/config`) and press **Connect**. Then browse the server's folders (Godot projects are marked), choose the local folder with the folder dialog, and press **Mirror**.
 3. Press **Open** and use the other cards as usual. Switching the branch of a server project changes the server's folder, so the card asks first. **Pause** and **Remove** never delete local files.
 
 - `.git`, `.godot/`, `build/`, `android/build/` and `.game-ops-backups/` are not synced: git stays on the server and each side imports for itself. Signing credentials live in `.godot/`, so set them once in the mirror before a release build.

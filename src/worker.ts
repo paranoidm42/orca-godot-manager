@@ -46,6 +46,7 @@ import { createDeviceHosts, type HostsSaved } from './deviceHosts'
 import { createDeviceUpload, findLocalFiles } from './deviceUpload'
 import { createMirrors, defaultExec } from './mirror'
 import { createGitRepo } from './gitRepo.ts'
+import { createServerSsh } from './serverSsh.ts'
 import { pickFolder, rememberProject, resolvePicked } from './projectPicker'
 import { createSaveOps, type SaveOps } from './saveOps'
 import { detectTests, testArgs } from './testRunner'
@@ -1676,6 +1677,8 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   handle('android.upload', async (input: Parameters<typeof upload.chunk>[0]) => upload.chunk(input))
   handle('android.uploadStatus', async (input: { id: string }) => upload.status(input))
   handle('android.uploadCancel', async (input: { id: string }) => upload.cancel(input))
+  handle('server.connect', async (input: { host: string; port?: string; key?: string }) => serverSsh.connect(input))
+  handle('server.browse', async (input: { target: string; os: 'posix' | 'windows'; path?: string }) => serverSsh.browse(input))
   handle('hosts.list', async () => getDeviceHosts(orca).list())
   handle('hosts.add', async (input?: { target?: string }) => getDeviceHosts(orca).add(input?.target ?? ''))
   handle('hosts.remove', async (input?: { target?: string }) => getDeviceHosts(orca).remove(input?.target ?? ''))
@@ -1684,6 +1687,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   handle('hosts.disconnect', async (input?: { target?: string; serial?: string }) => getDeviceHosts(orca).disconnect(input?.target ?? '', input?.serial ?? ''))
   handle('hosts.restore', async () => ({ restored: await getDeviceHosts(orca).restore() }))
   const mirrors = createMirrors({ env: childEnv() })
+  const serverSsh = createServerSsh({ env: childEnv() })
   const gitRepo = createGitRepo({ list: () => mirrors.list(), exec: defaultExec, env: childEnv() })
   handle('mirror.draft', async (input?: { draft?: { [key: string]: string | boolean } }) => {
     if (input?.draft) await orca.storage.set('mirrorDraft', input.draft)

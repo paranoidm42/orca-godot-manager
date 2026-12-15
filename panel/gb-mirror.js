@@ -6,10 +6,12 @@
   var installed = true, installHint = '', defaultRoot = '', mirrors = [], hosts = [];
   var message = '';
   var expanded = false, loaded = false, busy = false;
-  var serverValue = '', folderValue = '', localValue = '', modeValue = 'one-way';
+  var sshHost = '', sshPort = '', sshKey = '', folderValue = '', localValue = '', modeValue = 'one-way';
   var excludeValue = '';
   var addExpanded = false;
   var addExcludeValue = '';
+  var conn = null, connecting = false;
+  var browser = { open: false, loading: false, path: '', parent: '', isProject: false, entries: [], error: '' };
   var excludeEditor = {}; // name -> { text: edited text, excludeValue: edited value } or true for open with default
   var confirmingRemove = {}; // name -> true
   var refreshTimer = null, refreshing = false;
@@ -103,14 +105,62 @@
     h += '<details class="gb-details" data-role="mirror-add"' + (addOpen ? ' open' : '') + '>';
     h += '<summary>Add server folder</summary>';
     h += '<div class="gb-stack">';
-    h += '<input class="gb-input gb-mono gb-grow" list="gb-mirror-hosts" aria-label="Mirror server" placeholder="user@server" value="' + esc(serverValue) + '"' + (busy ? ' disabled' : '') + '>';
-    h += '<input class="gb-input gb-mono gb-grow" aria-label="Server folder" placeholder="~/projects/my-game" value="' + esc(folderValue) + '"' + (busy ? ' disabled' : '') + '>';
+    h += '<div class="gb-row">';
+    h += '<input class="gb-input gb-mono gb-grow" list="gb-mirror-hosts" aria-label="Mirror server" placeholder="user@server" value="' + esc(sshHost) + '"' + (busy ? ' disabled' : '') + '>';
+    h += '<input class="gb-input gb-mono" aria-label="SSH port" placeholder="22" inputmode="numeric" style="max-width:64px" value="' + esc(sshPort) + '"' + (busy ? ' disabled' : '') + '>';
+    h += '</div>';
+    h += '<div class="gb-row">';
+    h += '<input class="gb-input gb-mono gb-grow" aria-label="SSH key" placeholder="Key file (optional): ~/.ssh/id_ed25519" value="' + esc(sshKey) + '"' + (busy ? ' disabled' : '') + '>';
+    h += '<button class="gb-btn gb-btn-sm gb-btn-primary" data-action="connect"' + (busy || connecting ? ' disabled' : '') + '>' + (connecting ? 'Connecting…' : 'Connect') + '</button>';
+    h += '</div>';
+    if (conn) {
+      if (conn.ok) h += '<div class="gb-small"><span class="gb-badge gb-badge-ok">Connected</span> ' + esc(conn.message || '') + '</div>';
+      else h += '<div class="gb-hint">' + esc(conn.message || 'Connection failed') + '</div>';
+    }
+    if (conn && conn.ok) {
+      h += '<div class="gb-row">';
+      h += '<input class="gb-input gb-mono gb-grow" aria-label="Server folder" placeholder="~/projects/my-game" value="' + esc(folderValue) + '"' + (busy ? ' disabled' : '') + '>';
+      h += '<button class="gb-btn gb-btn-sm gb-btn-icon gb-btn-ghost" data-action="browse-toggle" title="Browse server folders" aria-label="Browse server folders"' + (busy ? ' disabled' : '') + '>' + GB.icon('folder') + '</button>';
+      h += '</div>';
+      if (browser.open) {
+        h += '<div class="gb-row">';
+        h += '<span class="gb-small gb-mono gb-trunc gb-grow" title="' + esc(browser.path) + '">' + esc(browser.path) + '</span>';
+        if (browser.isProject) h += '<button class="gb-btn gb-btn-sm gb-btn-primary" data-action="browse-use" data-path="' + esc(browser.path) + '">Use this folder</button>';
+        h += '</div>';
+        h += '<div class="gb-filelist">';
+        if (browser.loading) h += '<div class="gb-hint">Loading…</div>';
+        else if (browser.error) h += '<div class="gb-hint">' + esc(browser.error) + '</div>';
+        else {
+          if (browser.parent) {
+            h += '<div class="gb-filerow"><button class="gb-btn gb-btn-ghost gb-btn-sm" style="text-align:left;width:100%" data-action="browse-open" data-path="' + esc(browser.parent) + '">..</button></div>';
+          }
+          if (!browser.entries.length) h += '<div class="gb-small gb-muted">No subfolders</div>';
+          for (var bi = 0; bi < browser.entries.length; bi++) {
+            var en = browser.entries[bi] || {};
+            h += '<div class="gb-filerow">';
+            h += '<button class="gb-btn gb-btn-ghost gb-btn-sm gb-grow" style="text-align:left" data-action="browse-open" data-path="' + esc(en.path) + '">' + esc(en.name) + '</button>';
+            if (en.isProject) {
+              h += '<span class="gb-badge gb-badge-info">Godot</span>';
+              h += '<button class="gb-btn gb-btn-sm gb-btn-primary" data-action="browse-use" data-path="' + esc(en.path) + '">Use</button>';
+            }
+            h += '</div>';
+          }
+        }
+        h += '</div>';
+      }
+    }
+    if (conn && conn.ok) {
+    h += '<div class="gb-row">';
+    h += '<input class="gb-input gb-mono gb-grow" aria-label="Local folder" placeholder="' + esc(localPlaceholder) + '" value="' + esc(localValue) + '"' + (busy ? ' disabled' : '') + '>';
+    h += '<button class="gb-btn gb-btn-sm gb-btn-icon gb-btn-ghost" data-action="pick-local" title="Choose a folder on this computer" aria-label="Choose a folder on this computer"' + (busy ? ' disabled' : '') + '>' + GB.icon('folder') + '</button>';
+    h += '</div>';
     h += '<input class="gb-input gb-mono gb-grow" aria-label="Exclude" placeholder="Exclude (optional): *.psd, assets/raw/" value="' + esc(addExcludeValue) + '"' + (busy ? ' disabled' : '') + '>';
     h += '<select class="gb-select" aria-label="Sync mode"' + (busy ? ' disabled' : '') + '><option value="one-way">One-way (server → here, read-only)</option><option value="two-way"' + (modeValue === 'two-way' ? ' selected' : '') + '>Two-way</option></select>';
     h += '<div class="gb-row">';
-    h += '<input class="gb-input gb-mono gb-grow" aria-label="Local folder" placeholder="' + esc(localPlaceholder) + '" value="' + esc(localValue) + '"' + (busy ? ' disabled' : '') + '>';
-    h += '<button class="gb-btn gb-btn-sm gb-btn-primary" data-action="add"' + dis + '>' + GB.icon('folder') + ' Mirror</button>';
+    var addDis = (busy || !(conn && conn.ok) || !folderValue.trim()) ? ' disabled' : '';
+    h += '<button class="gb-btn gb-btn-sm gb-btn-primary" data-action="add"' + addDis + '>' + GB.icon('folder') + ' Mirror</button>';
     h += '</div>';
+    }
     if (hosts.length) {
       h += '<datalist id="gb-mirror-hosts">';
       for (var hi = 0; hi < hosts.length; hi++) h += '<option value="' + esc(hosts[hi]) + '"></option>';
@@ -184,7 +234,7 @@
   function saveDraft() {
     clearTimeout(draftTimer);
     draftTimer = setTimeout(function () {
-      GB.rpc('mirror.draft', { draft: { server: serverValue, folder: folderValue, local: localValue, mode: modeValue, exclude: addExcludeValue, expanded: expanded } }).catch(function () {});
+      GB.rpc('mirror.draft', { draft: { server: sshHost, port: sshPort, key: sshKey, folder: folderValue, local: localValue, mode: modeValue, exclude: addExcludeValue, expanded: expanded } }).catch(function () {});
     }, 300);
   }
   async function loadDraft() {
@@ -192,7 +242,8 @@
       var res = await GB.rpc('mirror.draft', {});
       var d = res && res.draft;
       if (!d) return;
-      serverValue = d.server || ''; folderValue = d.folder || ''; localValue = d.local || ''; modeValue = d.mode === 'two-way' ? 'two-way' : 'one-way';
+      sshHost = d.server || ''; sshPort = typeof d.port === 'string' ? d.port : ''; sshKey = typeof d.key === 'string' ? d.key : '';
+      folderValue = d.folder || ''; localValue = d.local || ''; modeValue = d.mode === 'two-way' ? 'two-way' : 'one-way';
       addExcludeValue = typeof d.exclude === 'string' ? d.exclude : '';
       expanded = !!d.expanded;
     } catch (_) {}
@@ -239,18 +290,111 @@
       });
       return;
     }
+    if (action === 'connect') {
+      if (connecting) return;
+      var ch = sshHost.trim();
+      if (!ch) return;
+      var cp = sshPort.trim();
+      var ck = sshKey.trim();
+      connecting = true;
+      render();
+      (async function () {
+        try {
+          var params = { host: ch };
+          if (cp) params.port = parseInt(cp, 10) || cp;
+          if (ck) params.key = ck;
+          var res = await GB.rpc('server.connect', params, 60000);
+          conn = res || { ok: false, message: 'No response' };
+        } catch (e2) {
+          conn = { ok: false, message: errText(e2) };
+        } finally {
+          connecting = false;
+          render();
+        }
+      })();
+      return;
+    }
+    if (action === 'browse-toggle') {
+      if (browser.open) { browser.open = false; render(); return; }
+      var cur = folderValue.trim();
+      var start = (cur && (cur.charAt(0) === '~' || cur.charAt(0) === '/' || /^[A-Za-z]:/.test(cur))) ? cur : ((conn && conn.home) || '');
+      browser.open = true;
+      browser.loading = true;
+      browser.path = start;
+      browser.parent = '';
+      browser.isProject = false;
+      browser.entries = [];
+      browser.error = '';
+      render();
+      var p = start;
+      (async function () {
+        try {
+          var res = await GB.rpc('server.browse', { target: conn && conn.target, os: conn && conn.os, path: p }, 60000);
+          if (res && res.ok) {
+            browser.path = res.path || p; browser.parent = res.parent || ''; browser.isProject = !!res.isProject; browser.entries = res.entries || []; browser.error = '';
+          } else {
+            browser.error = (res && res.message) || 'Could not list folder';
+          }
+        } catch (e2) {
+          browser.error = errText(e2);
+        }
+        browser.loading = false;
+        render();
+      })();
+      return;
+    }
+    if (action === 'browse-open') {
+      var bp = btn.getAttribute('data-path') || '';
+      browser.path = bp; browser.loading = true; browser.error = ''; browser.entries = []; browser.isProject = false;
+      render();
+      (async function () {
+        try {
+          var res = await GB.rpc('server.browse', { target: conn && conn.target, os: conn && conn.os, path: bp }, 60000);
+          if (res && res.ok) {
+            browser.path = res.path || bp; browser.parent = res.parent || ''; browser.isProject = !!res.isProject; browser.entries = res.entries || []; browser.error = '';
+          } else {
+            browser.error = (res && res.message) || 'Could not list folder';
+          }
+        } catch (e2) {
+          browser.error = errText(e2);
+        }
+        browser.loading = false;
+        render();
+      })();
+      return;
+    }
+    if (action === 'browse-use') {
+      var up = btn.getAttribute('data-path') || '';
+      folderValue = up;
+      browser.open = false;
+      saveDraft();
+      render();
+      return;
+    }
+    if (action === 'pick-local') {
+      (async function () {
+        try {
+          var res = await GB.rpc('game.pickFolder', undefined, 120000);
+          if (res && res.ok && res.path) { localValue = res.path; saveDraft(); render(); }
+        } catch (e2) {
+          message = errText(e2);
+          render();
+        }
+      })();
+      return;
+    }
     if (action === 'add') {
-      var srv = serverValue.trim();
+      if (!(conn && conn.ok)) { message = 'Connect to the server first'; render(); return; }
       var folder = folderValue.trim();
-      if (!srv || !folder) return;
+      if (!folder) return;
       var local = localValue.trim();
       run(async function () {
-        var data = { target: srv, remotePath: folder };
+        var data = { target: conn.target, remotePath: folder };
         if (local) data.localPath = local;
         var ex = addExcludeValue.trim();
         if (ex) data.exclude = ex;
         var res = await GB.rpc('mirror.add', Object.assign({ mode: modeValue }, data), 120000);
-        if (res && res.ok) { serverValue = ''; folderValue = ''; localValue = ''; addExcludeValue = ''; saveDraft(); }
+        if (res && res.ok) { folderValue = ''; localValue = ''; addExcludeValue = ''; browser.open = false; saveDraft(); }
         await refreshHosts();
         await refreshList();
         expanded = true;
@@ -326,7 +470,9 @@
       var t = e.target;
       if (!t || !t.getAttribute) return;
       var label = t.getAttribute('aria-label');
-      if (label === 'Mirror server') serverValue = t.value;
+      if (label === 'Mirror server') { sshHost = t.value; conn = null; browser.open = false; }
+      else if (label === 'SSH port') { sshPort = t.value; conn = null; browser.open = false; }
+      else if (label === 'SSH key') { sshKey = t.value; conn = null; browser.open = false; }
       else if (label === 'Server folder') folderValue = t.value;
       else if (label === 'Exclude') addExcludeValue = t.value;
       else if (label === 'Local folder') localValue = t.value;
@@ -344,7 +490,11 @@
       var t = e.target;
       if (!t || !t.getAttribute) return;
       var label = t.getAttribute('aria-label');
-      if (label === 'Mirror server' || label === 'Server folder' || label === 'Local folder' || label === 'Exclude') {
+      if (label === 'Mirror server' || label === 'SSH port' || label === 'SSH key') {
+        e.preventDefault();
+        var connBtn = container.querySelector('[data-action="connect"]');
+        if (connBtn) connBtn.click();
+      } else if (label === 'Server folder' || label === 'Local folder' || label === 'Exclude') {
         e.preventDefault();
         var addBtn = container.querySelector('[data-action="add"]');
         if (addBtn) addBtn.click();
