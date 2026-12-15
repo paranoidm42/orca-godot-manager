@@ -51,6 +51,7 @@ import { pickFolder, rememberProject, resolvePicked } from './projectPicker'
 import { createSaveOps, type SaveOps } from './saveOps'
 import { detectTests, testArgs } from './testRunner'
 import { detectTools, type ToolDetection, type ToolName } from './toolDetector'
+import { createPrereqs } from './prereqs'
 import { resolveTools, PROJECT_DEFAULTS, type ProjectConfig } from './configResolver'
 import { discoverProject, loadProjectConfig, saveProjectOverride } from './projectService'
 
@@ -1631,6 +1632,21 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   )
   handle('android.testSsh', async () => (await getRemote(orca)).testConnection())
   handle('tools.detect', async ({ rescan }) => toolsInfo(orca, rescan === true))
+  const prereqs = createPrereqs({
+    env: childEnv(),
+    detect: async () => {
+      const t = await toolsInfo(orca, true)
+      const out: Partial<Record<'godot' | 'adb' | 'scrcpy', { path: string }>> = {}
+      for (const n of ['godot', 'adb', 'scrcpy'] as const) if (t[n].exists) out[n] = { path: t[n].path }
+      return out
+    }
+  })
+  handle('prereq.status', async () => prereqs.status())
+  handle('prereq.install', async (input: { id: string }) => {
+    const r = await prereqs.install(input?.id ?? '')
+    toolDetection = null
+    return r
+  })
   handle('project.config', async () => projectConfigInfo(orca))
   handle('project.saveOverride', async ({ values }) => {
     const root = await activeRoot(orca)

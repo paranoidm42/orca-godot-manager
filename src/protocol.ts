@@ -211,6 +211,8 @@ declare module 'orca' {
     'game.switchBranch': { input: { branch: string }; output: { ok: boolean; message: string } }
     'game.selectProject': { input: { path: string }; output: { ok: boolean; message: string } }
     'tools.detect': { input: { rescan?: boolean }; output: ToolsInfo }
+    'prereq.status': { output: { platform: string; items: Array<{ id: string; label: string; installed: boolean; detail: string; canInstall: boolean; hint: string }> } }
+    'prereq.install': { input: { id: string }; output: { ok: boolean; message: string } }
     'project.config': { output: ProjectConfigInfo }
     'project.saveOverride': { input: { values: Partial<ProjectConfig> }; output: { ok: boolean; message: string; config?: ProjectConfigInfo } }
     'save.inspect': { output: SaveInfo }

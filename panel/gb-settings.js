@@ -123,6 +123,7 @@
       fieldHtml('remoteAvdName', { badge: false, path: false, placeholder: 'pixel_api35' }),
       fieldHtml('remoteEmulatorBinary', { badge: false, path: false, placeholder: '~/Android/Sdk/emulator/emulator' }),
       '</div>',
+      '<div data-role="prereqs"></div>',
       '<div data-role="host-admin"></div>',
       '</div>',
 
@@ -144,6 +145,7 @@
       '</div>'
     ].join('');
 
+    GB.prereqsCard.mount(rootEl.querySelector('[data-role="prereqs"]'));
     GB.hostsCard.mountAdmin(rootEl.querySelector('[data-role="host-admin"]'));
 
     root.addEventListener('input', (event) => {

@@ -54,7 +54,8 @@ test('candidatePaths lists adb locations on win32 with ANDROID_HOME first and em
     candidatePaths('adb', win).map((candidate) => candidate.path),
     [
       'C:\\AndroidHome\\platform-tools\\adb.exe',
-      'C:\\Users\\tester\\AppData\\Local\\Android\\Sdk\\platform-tools\\adb.exe'
+      'C:\\Users\\tester\\AppData\\Local\\Android\\Sdk\\platform-tools\\adb.exe',
+      'C:\\Users\\tester\\AppData\\Local\\Microsoft\\WinGet\\Links\\adb.exe'
     ]
   )
 

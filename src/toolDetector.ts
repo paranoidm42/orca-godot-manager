@@ -76,7 +76,10 @@ export function candidatePaths(
         source: 'sdk'
       })
     }
-
+    if (pathEnv.platform === 'win32') {
+      const la = envValue(pathEnv, 'LOCALAPPDATA')
+      if (la !== undefined) candidates.push({ path: p.join(la, 'Microsoft', 'WinGet', 'Links', executable), source: 'known-location' })
+    }
     return candidates
   }
 
