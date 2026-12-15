@@ -1267,3 +1267,16 @@ div[data-role]:empty:not(.gb-console-body) {
   border-style: solid;
   opacity: 1;
 }
+
+/* compact Godot tab */
+.gb-card { gap: 8px; padding: 10px; }
+.gb-trunc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.gb-fold > summary,
+[data-role] > details > summary.gb-card-title { cursor: pointer; }
+.gb-details > summary + * { margin-top: 8px; }
+.gb-details > select, .gb-details > .gb-row { margin-top: 8px; }
+.gb-fold:not([open]), details:not([open]) { gap: 0; }
+.gb-fold > summary, [data-role="mirror-fold"] > summary { display: flex; flex-wrap: nowrap; list-style: none; }
+.gb-fold > summary::after, [data-role="mirror-fold"] > summary::after { content: '›'; margin-left: auto; color: var(--gb-faint); }
+.gb-fold[open] > summary::after, [data-role="mirror-fold"][open] > summary::after { transform: rotate(90deg); }
+.gb-fold > summary .gb-badge { margin-left: auto; margin-right: 8px; }

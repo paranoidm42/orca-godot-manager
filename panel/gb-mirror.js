@@ -7,6 +7,7 @@
   var message = '';
   var expanded = false, loaded = false, busy = false;
   var serverValue = '', folderValue = '', localValue = '';
+  var addExpanded = false;
   var confirmingRemove = {}; // name -> true
   var refreshTimer = null, refreshing = false;
 
@@ -25,12 +26,14 @@
   function render() {
     if (!containerEl) return;
     var dis = busy ? ' disabled' : '';
+    var count = mirrors.length;
     var h = '';
-    h += '<div class="gb-card-title">' + GB.icon('server') + ' ' + CARD_TITLE + '</div>';
-    h += '<div class="gb-card-sub">' + esc(CARD_SUB) + '</div>';
+    h += '<details data-role="mirror-fold"' + (expanded ? ' open' : '') + '>';
+    h += '<summary class="gb-card-title" title="' + esc(CARD_SUB) + '">' + GB.icon('server') + ' ' + CARD_TITLE + (count > 0 ? ' <span class="gb-badge gb-badge-neutral">' + count + '</span>' : '') + '</summary>';
 
     if (!loaded) {
       h += '<div class="gb-hint">Loading…</div>';
+      h += '</details>';
       GB.setHtml(containerEl, h);
       return;
     }
@@ -38,29 +41,55 @@
     if (!installed) {
       h += '<div class="gb-hint">' + esc(installHint || 'Not installed.') + '</div>';
       h += '<div class="gb-row gb-wrap"><button class="gb-btn gb-btn-sm gb-btn-ghost" data-action="refresh"' + dis + '>' + GB.icon('refresh') + ' Refresh</button></div>';
-      h += '<div class="gb-hint">' + (busy ? 'Working…' : esc(message)) + '</div>';
+      if (busy || message) h += '<div class="gb-hint">' + (busy ? 'Working…' : esc(message)) + '</div>';
+      h += '</details>';
       GB.setHtml(containerEl, h);
       return;
     }
 
-    var count = mirrors.length;
-
-    if (count === 0 && !expanded) {
-      h += '<div class="gb-row gb-wrap"><button class="gb-btn gb-btn-sm gb-btn-ghost" data-action="expand">' + GB.icon('folder') + ' Use a server folder</button></div>';
-      h += '<div class="gb-hint">' + (busy ? 'Working…' : esc(message)) + '</div>';
-      GB.setHtml(containerEl, h);
-      return;
+    // Mirror list
+    for (var i = 0; i < mirrors.length; i++) {
+      var m = mirrors[i] || {};
+      var name = m.name || '';
+      var openDis = (busy || !m.ready) ? ' disabled' : '';
+      var targetTitle = (m.target || '') + ':' + (m.remotePath || '');
+      var badgeClass = 'gb-badge-neutral';
+      if (m.status === 'watching' && !m.paused && !(m.conflicts > 0)) badgeClass = 'gb-badge-ok';
+      else if ((m.conflicts > 0) || (typeof m.status === 'string' && m.status.indexOf('halted') === 0)) badgeClass = 'gb-badge-warn';
+      h += '<div class="gb-row">';
+      h += '<strong class="gb-trunc gb-grow" title="' + esc(targetTitle) + '">' + esc(String(m.remotePath || name).split('/').pop()) + '</strong>';
+      h += '<span class="gb-badge ' + badgeClass + '">' + esc(mirrorBadge(m)) + '</span>';
+      h += '<button class="gb-btn gb-btn-sm gb-btn-icon gb-btn-primary" data-action="open" data-name="' + esc(name) + '" aria-label="Open" title="Open"' + openDis + '>' + GB.icon('folder') + '</button>';
+      if (m.paused) {
+        h += '<button class="gb-btn gb-btn-sm gb-btn-icon gb-btn-ghost" data-action="resume" data-name="' + esc(name) + '" aria-label="Resume" title="Resume"' + dis + '>' + GB.icon('play') + '</button>';
+      } else {
+        h += '<button class="gb-btn gb-btn-sm gb-btn-icon gb-btn-ghost" data-action="pause" data-name="' + esc(name) + '" aria-label="Pause" title="Pause"' + dis + '>' + GB.icon('stop') + '</button>';
+      }
+      if (confirmingRemove[name]) {
+        h += '<button class="gb-btn gb-btn-sm gb-btn-danger" data-action="remove" data-name="' + esc(name) + '" title="Confirm remove (local files are kept)"' + dis + '>Confirm</button>';
+      } else {
+        h += '<button class="gb-btn gb-btn-sm gb-btn-icon gb-btn-danger" data-action="remove" data-name="' + esc(name) + '" aria-label="Remove (local files are kept)" title="Remove (local files are kept)"' + dis + '>' + GB.icon('trash') + '</button>';
+      }
+      h += '</div>';
+      h += '<div class="gb-small gb-muted gb-trunc" title="' + esc(targetTitle) + '">' + esc(targetTitle) + '</div>';
+      if (m.error) h += '<div class="gb-hint">' + esc(m.error) + '</div>';
+      if (m.conflicts > 0 && m.conflictPaths && m.conflictPaths.length) {
+        h += '<div class="gb-hint">Changed on both sides: delete the copy you do not want, then the other one is synced.</div>';
+        for (var c = 0; c < m.conflictPaths.length; c++) {
+          h += '<div class="gb-small gb-mono">' + esc(m.conflictPaths[c]) + '</div>';
+        }
+      }
     }
 
     // Add form
     var localPlaceholder = (defaultRoot || '') + '/<folder name>';
-    h += '<div class="gb-row gb-wrap">';
+    var addOpen = addExpanded || count === 0;
+    h += '<details class="gb-details" data-role="mirror-add"' + (addOpen ? ' open' : '') + '>';
+    h += '<summary>Add server folder</summary>';
+    h += '<div class="gb-stack">';
     h += '<input class="gb-input gb-mono gb-grow" list="gb-mirror-hosts" aria-label="Mirror server" placeholder="user@server" value="' + esc(serverValue) + '"' + (busy ? ' disabled' : '') + '>';
-    h += '</div>';
-    h += '<div class="gb-row gb-wrap">';
     h += '<input class="gb-input gb-mono gb-grow" aria-label="Server folder" placeholder="~/projects/my-game" value="' + esc(folderValue) + '"' + (busy ? ' disabled' : '') + '>';
-    h += '</div>';
-    h += '<div class="gb-row gb-wrap">';
+    h += '<div class="gb-row">';
     h += '<input class="gb-input gb-mono gb-grow" aria-label="Local folder" placeholder="' + esc(localPlaceholder) + '" value="' + esc(localValue) + '"' + (busy ? ' disabled' : '') + '>';
     h += '<button class="gb-btn gb-btn-sm gb-btn-primary" data-action="add"' + dis + '>' + GB.icon('folder') + ' Mirror</button>';
     h += '</div>';
@@ -69,37 +98,11 @@
       for (var hi = 0; hi < hosts.length; hi++) h += '<option value="' + esc(hosts[hi]) + '"></option>';
       h += '</datalist>';
     }
+    h += '</div>';
+    h += '</details>';
 
-    // Mirror list
-    for (var i = 0; i < mirrors.length; i++) {
-      var m = mirrors[i] || {};
-      var name = m.name || '';
-      var openDis = (busy || !m.ready) ? ' disabled' : '';
-      h += '<div class="gb-row gb-wrap" style="margin-top:12px"><div class="gb-grow"><strong>' + esc(String(m.remotePath || name).split('/').pop()) + '</strong></div>';
-      h += '<span class="gb-badge gb-badge-neutral">' + esc(mirrorBadge(m)) + '</span></div>';
-      h += '<div class="gb-small gb-muted">' + esc((m.target || '') + ':' + (m.remotePath || '')) + '</div>';
-      h += '<div class="gb-small gb-muted">' + esc(m.localPath || '') + '</div>';
-      if (m.error) h += '<div class="gb-hint">' + esc(m.error) + '</div>';
-      if (m.conflicts > 0 && m.conflictPaths && m.conflictPaths.length) {
-        h += '<div class="gb-hint">Changed on both sides: delete the copy you do not want, then the other one is synced.</div>';
-        for (var c = 0; c < m.conflictPaths.length; c++) {
-          h += '<div class="gb-small gb-mono">' + esc(m.conflictPaths[c]) + '</div>';
-        }
-      }
-      h += '<div class="gb-row gb-wrap">';
-      h += '<button class="gb-btn gb-btn-sm gb-btn-primary" data-action="open" data-name="' + esc(name) + '"' + openDis + '>' + GB.icon('folder') + ' Open</button>';
-      if (m.paused) {
-        h += '<button class="gb-btn gb-btn-sm gb-btn-ghost" data-action="resume" data-name="' + esc(name) + '"' + dis + '>' + GB.icon('play') + ' Resume</button>';
-      } else {
-        h += '<button class="gb-btn gb-btn-sm gb-btn-ghost" data-action="pause" data-name="' + esc(name) + '"' + dis + '>' + GB.icon('stop') + ' Pause</button>';
-      }
-      var removeLabel = confirmingRemove[name] ? 'Confirm remove' : 'Remove';
-      h += '<button class="gb-btn gb-btn-sm gb-btn-danger" data-action="remove" data-name="' + esc(name) + '"' + dis + '>' + GB.icon('trash') + ' ' + esc(removeLabel) + '</button>';
-      h += '</div>';
-      h += '<div class="gb-small gb-muted">local files are kept</div>';
-    }
-
-    h += '<div class="gb-hint">' + (busy ? 'Working…' : esc(message)) + '</div>';
+    if (busy || message) h += '<div class="gb-hint">' + (busy ? 'Working…' : esc(message)) + '</div>';
+    h += '</details>';
     GB.setHtml(containerEl, h);
   }
 
@@ -153,7 +156,6 @@
     } finally {
       busy = false;
       loaded = true;
-      if (mirrors.length > 0) expanded = true;
       render();
     }
     startRefreshTimer();
@@ -296,6 +298,19 @@
         if (addBtn) addBtn.click();
       }
     });
+    container.addEventListener('toggle', function (e) {
+      var t = e.target;
+      if (!t || !t.getAttribute) return;
+      var role = t.getAttribute('data-role');
+      if (role === 'mirror-fold') {
+        if (expanded !== t.open) {
+          expanded = t.open;
+          saveDraft();
+        }
+      } else if (role === 'mirror-add') {
+        addExpanded = t.open;
+      }
+    }, true);
     render();
     firstLoad();
   }

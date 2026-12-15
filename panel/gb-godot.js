@@ -17,10 +17,10 @@
           </div>
         </section>
 
-        <section class="gb-card">
-          <div class="gb-card-head">
+        <details class="gb-card gb-fold">
+          <summary class="gb-card-head">
             <div class="gb-card-title">${GB.icon('bolt')}<span>Fresh Run</span></div>
-          </div>
+          </summary>
           <div class="gb-card-sub">Pick the user:// files to delete for a clean start. Everything you pick is backed up as a snapshot first; if the game fails to launch the files are put back.</div>
           <div class="gb-kv"><span class="gb-kv-key">User data folder</span><span class="gb-kv-val gb-mono" data-role="user-data"></span></div>
           <div class="gb-row gb-gap-sm gb-wrap">
@@ -39,12 +39,12 @@
             <button type="button" class="gb-btn gb-btn-primary gb-btn-sm" data-action="fresh">${GB.icon('bolt')}<span>Fresh Run</span></button>
             <button type="button" class="gb-btn gb-btn-ghost gb-btn-sm" data-action="fresh-logcat">${GB.icon('terminal')}<span>Fresh Run + Logcat</span></button>
           </div>
-        </section>
+        </details>
 
-        <section class="gb-card">
-          <div class="gb-card-head">
+        <details class="gb-card gb-fold">
+          <summary class="gb-card-head">
             <div class="gb-card-title">${GB.icon('save')}<span>Snapshots</span></div>
-          </div>
+          </summary>
           <div class="gb-card-sub">Named snapshots of the user:// folder. Restore never touches logs or caches. A safety snapshot is made automatically before every restore.</div>
           <div class="gb-row gb-gap-sm gb-wrap">
             <input class="gb-input gb-grow" data-role="snap-name" placeholder="Snapshot name, e.g. Before Boss" maxlength="80" aria-label="Snapshot name" />
@@ -56,20 +56,20 @@
             <span class="gb-switch-track"></span>
             <span class="gb-switch-text">Confirm: restoring replaces files in the user data folder</span>
           </label>
-        </section>
+        </details>
 
-        <section class="gb-card">
-          <div class="gb-card-head">
+        <details class="gb-card gb-fold">
+          <summary class="gb-card-head">
             <div class="gb-card-title">${GB.icon('test')}<span>Unit tests</span></div>
             <span class="gb-badge gb-badge-neutral" data-role="runner"></span>
-          </div>
+          </summary>
           <div class="gb-row gb-gap-sm">
             <select class="gb-select gb-grow" data-role="suite" aria-label="Test suite"></select>
             <button type="button" class="gb-btn gb-btn-success gb-btn-sm" data-action="run-suite">${GB.icon('check')}<span>Run Suite</span></button>
           </div>
           <div class="gb-small gb-muted" data-role="tests-hint" hidden>Install gdUnit4 or GUT in addons/ to run tests from here.</div>
           <div data-role="summaries"></div>
-        </section>
+        </details>
 
         <div data-role="procs"></div>
         <div data-role="fps"></div>

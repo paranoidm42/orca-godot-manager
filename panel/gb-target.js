@@ -4,6 +4,7 @@
   var lastHtml = '';
   var state = { resolution: null, busy: false };
   var typedPath = '', picking = false, message = '', shownPath = '';
+  var moreOpen = false;
 
   function esc(v) { return GB.esc(v == null ? '' : String(v)); }
   function errText(e) { return (e && e.message) ? e.message : String(e); }
@@ -40,41 +41,22 @@
     var dis = busy ? ' disabled' : '';
     var h = '';
 
-    // Head
-    h += '<div class="gb-card-head"><div class="gb-card-title">' + GB.icon('folder') + ' Project</div>';
-    if (resolution && resolution.branch) {
-      h += '<span class="gb-badge gb-badge-info">' + esc(resolution.branch) + '</span>';
-    }
-    h += '</div>';
-
     var active = findActive(resolution);
     var activePath = '';
     if (resolution) activePath = resolution.activePath || (active && active.path) || '';
     if (!activePath && active) activePath = active.path || '';
 
-    if (resolution && resolution.remote) h += '<div class="gb-small gb-muted">Git on ' + esc(resolution.remote) + '</div>';
-    if (resolution && resolution.dirty > 0) {
-      h += '<div class="gb-small gb-muted">' + esc(resolution.dirty) + ' uncommitted change(s); switching keeps them, git refuses if they would be overwritten.</div>';
-    }
-
-    // Branch select
-    var branches = (resolution && resolution.branches) || [];
-    if (branches.length > 0) {
-      h += '<div class="gb-row gb-wrap">';
-      h += '<label class="gb-small gb-muted">Branch</label>';
-      h += '<select class="gb-select gb-grow" data-role="target-branch"' + (busy ? ' disabled' : '') + '>';
-      for (var b = 0; b < branches.length; b++) {
-        var br = branches[b];
-        var bsel = (br === resolution.branch) ? ' selected' : '';
-        h += '<option value="' + esc(br) + '"' + bsel + '>' + esc(br) + '</option>';
-      }
-      h += '</select>';
-      h += '</div>';
-    }
+    // Head
+    h += '<div class="gb-row">';
+    h += '<div class="gb-card-title">' + GB.icon('folder') + ' ' + esc(activePath ? folderName(activePath) : 'Project') + '</div>';
+    h += '<span class="gb-grow"></span>';
+    h += '<button class="gb-btn gb-btn-ghost gb-btn-sm gb-btn-icon" data-action="target-pick" aria-label="Choose folder…" title="Choose folder…"' + dis + '>' + GB.icon('folder') + '</button>';
+    h += '<button class="gb-btn gb-btn-ghost gb-btn-sm gb-btn-icon" data-action="target-refresh" aria-label="Refresh" title="Refresh"' + dis + '>' + GB.icon('refresh') + '</button>';
+    h += '</div>';
 
     // Active path
     if (activePath) {
-      h += '<div class="gb-path gb-small gb-mono" style="word-break:break-all;white-space:normal">' + esc(activePath) + '</div>';
+      h += '<div class="gb-small gb-muted gb-mono gb-trunc" title="' + esc(activePath) + '">' + esc(activePath) + '</div>';
     } else {
       h += '<div class="gb-small gb-muted">No folder chosen.</div>';
     }
@@ -83,18 +65,7 @@
       h += '<div class="gb-hint">This folder has no project.godot.</div>';
     }
 
-    // Choose folder button
-    h += '<div class="gb-row gb-wrap">';
-    h += '<button class="gb-btn gb-btn-primary" data-action="target-pick"' + dis + '>' + GB.icon('folder') + ' Choose folder…</button>';
-    h += '</div>';
-
-    // Typed path row
-    h += '<div class="gb-row">';
-    h += '<input class="gb-input gb-mono gb-grow" data-role="target-path" aria-label="Project folder" placeholder="or type a folder path" value="' + esc(typedPath) + '"' + (busy ? ' disabled' : '') + '>';
-    h += '<button class="gb-btn gb-btn-sm gb-btn-ghost" data-action="target-use"' + dis + '>Use</button>';
-    h += '</div>';
-
-    // Worktree select
+    // Collect worktrees / recents
     var worktrees = [];
     var recents = [];
     var projects = (resolution && resolution.projects) || [];
@@ -105,57 +76,81 @@
       else if (p.source === 'recent' && p.path !== activePath && !p.active) recents.push(p);
     }
 
-    if (!(resolution && resolution.serverTarget) && worktrees.length >= 1) {
-      h += '<div class="gb-row gb-wrap">';
-      h += '<label class="gb-small gb-muted">Git worktree</label>';
-      h += '<select class="gb-select gb-grow" data-role="target-worktree"' + (busy ? ' disabled' : '') + '>';
-      for (var w = 0; w < worktrees.length; w++) {
-        var wp = worktrees[w];
-        var wlabel = wp.branch || wp.label || folderName(wp.path);
-        var sel = (wp.active || wp.path === activePath) ? ' selected' : '';
-        h += '<option value="' + esc(wp.path) + '"' + sel + '>' + esc(wlabel) + ' — ' + esc(folderName(wp.path)) + '</option>';
-      }
-      h += '</select>';
-      h += '</div>';
-    }
-
-    // Server worktree select
+    var branches = (resolution && resolution.branches) || [];
     var serverWorktrees = (resolution && resolution.serverWorktrees) || [];
     var serverTarget = (resolution && resolution.serverTarget) || '';
-    if (serverTarget && serverWorktrees.length > 0) {
-      h += '<div class="gb-row gb-wrap">';
-      h += '<label class="gb-small gb-muted">Server worktree</label>';
-      h += '<select class="gb-select gb-grow" data-role="target-server-worktree"' + (busy ? ' disabled' : '') + '>';
-      for (var sw = 0; sw < serverWorktrees.length; sw++) {
-        var swp = serverWorktrees[sw];
-        var swlabel = (swp.branch || '') + ' — ' + folderName(swp.path);
-        var swsel = swp.current ? ' selected' : '';
-        h += '<option value="' + esc(swp.path) + '"' + swsel + '>' + esc(swlabel) + '</option>';
+    var showWorktree = !serverTarget && worktrees.length >= 1;
+    var showServer = !!serverTarget && serverWorktrees.length > 0;
+
+    // Selects side by side
+    var selectCount = (branches.length > 0 ? 1 : 0) + (showWorktree ? 1 : 0) + (showServer ? 1 : 0);
+    if (selectCount > 0) {
+      h += selectCount > 1 ? '<div class="gb-grid-2">' : '<div class="gb-stack">';
+      if (branches.length > 0) {
+        h += '<select class="gb-select" data-role="target-branch" aria-label="Branch" title="Branch"' + (busy ? ' disabled' : '') + '>';
+        for (var b = 0; b < branches.length; b++) {
+          var br = branches[b];
+          var bsel = (br === resolution.branch) ? ' selected' : '';
+          h += '<option value="' + esc(br) + '"' + bsel + '>' + esc(br) + '</option>';
+        }
+        h += '</select>';
       }
-      h += '</select>';
+      if (showWorktree) {
+        h += '<select class="gb-select" data-role="target-worktree" aria-label="Git worktree" title="Git worktree"' + (busy ? ' disabled' : '') + '>';
+        for (var w = 0; w < worktrees.length; w++) {
+          var wp = worktrees[w];
+          var wtext = esc(folderName(wp.path));
+          var sel = (wp.active || wp.path === activePath) ? ' selected' : '';
+          h += '<option value="' + esc(wp.path) + '"' + sel + '>' + wtext + '</option>';
+        }
+        h += '</select>';
+      }
+      if (showServer) {
+        h += '<select class="gb-select" data-role="target-server-worktree" aria-label="Server worktree" title="Server worktree"' + (busy ? ' disabled' : '') + '>';
+        for (var sw = 0; sw < serverWorktrees.length; sw++) {
+          var swp = serverWorktrees[sw];
+          var swtext = esc(folderName(swp.path));
+          var swsel = swp.current ? ' selected' : '';
+          h += '<option value="' + esc(swp.path) + '"' + swsel + '>' + swtext + '</option>';
+        }
+        h += '</select>';
+      }
       h += '</div>';
     }
 
+    // Resolution line
+    var bits = [];
+    if (resolution && resolution.remote) bits.push('on ' + esc(resolution.remote));
+    if (resolution && resolution.dirty > 0) bits.push(esc(resolution.dirty) + ' uncommitted');
+    if (bits.length > 0) {
+      h += '<div class="gb-small gb-muted" title="Switching keeps uncommitted changes; git refuses if they would be overwritten.">' + bits.join(' · ') + '</div>';
+    }
+
+    // Other folder details
+    var isOpen = moreOpen;
+    h += '<details class="gb-details" data-role="target-more"' + (isOpen ? ' open' : '') + '>';
+    h += '<summary>Other folder</summary>';
+    h += '<div class="gb-stack">';
+    h += '<div class="gb-row">';
+    h += '<input class="gb-input gb-mono gb-grow" data-role="target-path" aria-label="Project folder" placeholder="or type a folder path" value="' + esc(typedPath) + '"' + (busy ? ' disabled' : '') + '>';
+    h += '<button class="gb-btn gb-btn-sm gb-btn-ghost" data-action="target-use"' + dis + '>Use</button>';
+    h += '</div>';
     if (recents.length > 0) {
-      h += '<div class="gb-row gb-wrap">';
-      h += '<label class="gb-small gb-muted">Recent folders</label>';
-      h += '<select class="gb-select gb-grow" data-role="target-recent"' + (busy ? ' disabled' : '') + '>';
-      h += '<option value="">Choose…</option>';
+      h += '<select class="gb-select" data-role="target-recent" aria-label="Recent folders"' + (busy ? ' disabled' : '') + '>';
+      h += '<option value="">Recent folders…</option>';
       for (var r = 0; r < recents.length; r++) {
         var rp = recents[r];
         h += '<option value="' + esc(rp.path) + '">' + esc(folderName(rp.path)) + ' — ' + esc(rp.path) + '</option>';
       }
       h += '</select>';
-      h += '</div>';
     }
-
-    // Refresh
-    h += '<div class="gb-row gb-wrap">';
-    h += '<button class="gb-btn gb-btn-sm gb-btn-ghost" data-action="target-refresh"' + dis + '>' + GB.icon('refresh') + ' Refresh</button>';
     h += '</div>';
+    h += '</details>';
 
     // Message hint
-    h += '<div class="gb-hint">' + (busy ? 'Working…' : esc(message)) + '</div>';
+    if (busy || message) {
+      h += '<div class="gb-hint">' + (busy ? 'Working…' : esc(message)) + '</div>';
+    }
 
     if (h === lastHtml) return;
     lastHtml = h;
@@ -307,6 +302,14 @@
     }
   }
 
+  function onToggle(e) {
+    var t = e.target;
+    if (!t || !t.getAttribute) return;
+    if (t.getAttribute('data-role') === 'target-more') {
+      moreOpen = !!t.open;
+    }
+  }
+
   function mount(container) {
     container.className = 'gb-card';
     containerEl = container;
@@ -315,6 +318,7 @@
     container.addEventListener('change', onChange);
     container.addEventListener('input', onInput);
     container.addEventListener('keydown', onKeydown);
+    container.addEventListener('toggle', onToggle, true);
     render();
   }
 
