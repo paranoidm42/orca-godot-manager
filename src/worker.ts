@@ -45,7 +45,7 @@ import { AdbDeviceProvider, parseAdbDevices, resolveAndroidDevice } from './devi
 import { createDeviceHosts, type HostsSaved } from './deviceHosts'
 import { createDeviceUpload, findLocalFiles } from './deviceUpload'
 import { createMirrors, defaultExec } from './mirror'
-import { createMirrorGit } from './mirrorGit.ts'
+import { createGitRepo } from './gitRepo.ts'
 import { pickFolder, rememberProject, resolvePicked } from './projectPicker'
 import { createSaveOps, type SaveOps } from './saveOps'
 import { detectTests, testArgs } from './testRunner'
@@ -1562,8 +1562,14 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   // A server mirror has no .git: ask the server for its branch.
   handle('game.projects', async () => {
     const resolution = await resolveProjects(orca)
-    const git = resolution.activePath && !resolution.branch ? await mirrorGit(resolution.activePath) : null
+    const git = resolution.activePath ? await gitRepo.info(resolution.activePath) : null
     return git ? { ...resolution, ...git } : resolution
+  })
+  handle('game.switchBranch', async ({ branch }) => {
+    const blocker = godotBlocker()
+    if (blocker) return { ok: false, message: `Stop ${blocker} before switching branches.` }
+    const { activePath } = await resolveProjects(orca)
+    return activePath ? gitRepo.switchTo(activePath, branch) : { ok: false, message: 'No project folder selected.' }
   })
   handle('game.selectProject', async ({ path }) => {
     if (!path.trim()) {
@@ -1678,7 +1684,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   handle('hosts.disconnect', async (input?: { target?: string; serial?: string }) => getDeviceHosts(orca).disconnect(input?.target ?? '', input?.serial ?? ''))
   handle('hosts.restore', async () => ({ restored: await getDeviceHosts(orca).restore() }))
   const mirrors = createMirrors({ env: childEnv() })
-  const mirrorGit = createMirrorGit({ list: () => mirrors.list(), exec: defaultExec, env: childEnv() })
+  const gitRepo = createGitRepo({ list: () => mirrors.list(), exec: defaultExec, env: childEnv() })
   handle('mirror.draft', async (input?: { draft?: { [key: string]: string | boolean } }) => {
     if (input?.draft) await orca.storage.set('mirrorDraft', input.draft)
     return { draft: (await orca.storage.get('mirrorDraft')) ?? null }

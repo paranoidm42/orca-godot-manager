@@ -53,6 +53,24 @@
     if (!activePath && active) activePath = active.path || '';
 
     if (resolution && resolution.remote) h += '<div class="gb-small gb-muted">Git on ' + esc(resolution.remote) + '</div>';
+    if (resolution && resolution.dirty > 0) {
+      h += '<div class="gb-small gb-muted">' + esc(resolution.dirty) + ' uncommitted change(s); switching keeps them, git refuses if they would be overwritten.</div>';
+    }
+
+    // Branch select
+    var branches = (resolution && resolution.branches) || [];
+    if (branches.length > 0) {
+      h += '<div class="gb-row gb-wrap">';
+      h += '<label class="gb-small gb-muted">Branch</label>';
+      h += '<select class="gb-select gb-grow" data-role="target-branch"' + (busy ? ' disabled' : '') + '>';
+      for (var b = 0; b < branches.length; b++) {
+        var br = branches[b];
+        var bsel = (br === resolution.branch) ? ' selected' : '';
+        h += '<option value="' + esc(br) + '"' + bsel + '>' + esc(br) + '</option>';
+      }
+      h += '</select>';
+      h += '</div>';
+    }
 
     // Active path
     if (activePath) {
@@ -87,7 +105,7 @@
       else if (p.source === 'recent' && p.path !== activePath && !p.active) recents.push(p);
     }
 
-    if (worktrees.length >= 2) {
+    if (!(resolution && resolution.serverTarget) && worktrees.length >= 1) {
       h += '<div class="gb-row gb-wrap">';
       h += '<label class="gb-small gb-muted">Git worktree</label>';
       h += '<select class="gb-select gb-grow" data-role="target-worktree"' + (busy ? ' disabled' : '') + '>';
@@ -96,6 +114,23 @@
         var wlabel = wp.branch || wp.label || folderName(wp.path);
         var sel = (wp.active || wp.path === activePath) ? ' selected' : '';
         h += '<option value="' + esc(wp.path) + '"' + sel + '>' + esc(wlabel) + ' — ' + esc(folderName(wp.path)) + '</option>';
+      }
+      h += '</select>';
+      h += '</div>';
+    }
+
+    // Server worktree select
+    var serverWorktrees = (resolution && resolution.serverWorktrees) || [];
+    var serverTarget = (resolution && resolution.serverTarget) || '';
+    if (serverTarget && serverWorktrees.length > 0) {
+      h += '<div class="gb-row gb-wrap">';
+      h += '<label class="gb-small gb-muted">Server worktree</label>';
+      h += '<select class="gb-select gb-grow" data-role="target-server-worktree"' + (busy ? ' disabled' : '') + '>';
+      for (var sw = 0; sw < serverWorktrees.length; sw++) {
+        var swp = serverWorktrees[sw];
+        var swlabel = (swp.branch || '') + ' — ' + folderName(swp.path);
+        var swsel = swp.current ? ' selected' : '';
+        h += '<option value="' + esc(swp.path) + '"' + swsel + '>' + esc(swlabel) + '</option>';
       }
       h += '</select>';
       h += '</div>';
@@ -193,6 +228,64 @@
       var value = t.value;
       if (value) GB.actions.selectProject(value);
       return;
+    }
+    if (role === 'target-branch') {
+      switchBranch(t.value);
+      return;
+    }
+    if (role === 'target-server-worktree') {
+      switchServerWorktree(t.value);
+      return;
+    }
+  }
+
+  async function switchBranch(branch) {
+    if (!branch) return;
+    if (state.busy || picking) return;
+    message = ''; picking = true;
+    render();
+    try {
+      var res = await GB.rpc('game.switchBranch', { branch: branch }, 60000);
+      showMessage((res && res.message) || (res && res.ok ? 'Switched.' : 'Failed.'));
+      await GB.actions.refreshProjects();
+      if (GB.actions.refreshProject) await GB.actions.refreshProject();
+    } catch (e) {
+      showMessage(errText(e));
+    } finally {
+      picking = false;
+      render();
+    }
+  }
+
+  async function switchServerWorktree(remotePath) {
+    if (!remotePath) return;
+    if (state.busy || picking) return;
+    var serverTarget = (state.resolution && state.resolution.serverTarget) || '';
+    message = ''; picking = true;
+    showMessage('Mirroring that worktree…');
+    try {
+      var localPath = '';
+      var res = await GB.rpc('mirror.list');
+      var mirrors = (res && res.mirrors) || [];
+      for (var i = 0; i < mirrors.length; i++) {
+        var m = mirrors[i];
+        if (m && m.target === serverTarget && m.remotePath === remotePath) { localPath = m.localPath; break; }
+      }
+      if (!localPath) {
+        var res2 = await GB.rpc('mirror.add', { target: serverTarget, remotePath: remotePath }, 120000);
+        if (!res2 || !res2.ok) {
+          showMessage((res2 && res2.message) || 'Mirror failed.');
+          return;
+        }
+        localPath = res2.localPath;
+      }
+      await GB.actions.selectProject(localPath);
+    } catch (e) {
+      showMessage(errText(e));
+    } finally {
+      picking = false;
+      lastHtml = '';
+      render();
     }
   }
 

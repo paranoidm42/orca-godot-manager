@@ -15,6 +15,10 @@ export interface ProjectResolution {
   activePath: string
   branch: string
   remote?: string
+  branches?: string[]
+  dirty?: number
+  serverTarget?: string
+  serverWorktrees?: { path: string; branch: string; current: boolean }[]
 }
 
 export interface GodotProjectState {
@@ -203,6 +207,7 @@ declare module 'orca' {
   interface PluginRequests {
     'game.projects': { output: ProjectResolution }
     'game.pickFolder': { output: { ok: boolean; path: string; message: string } }
+    'game.switchBranch': { input: { branch: string }; output: { ok: boolean; message: string } }
     'game.selectProject': { input: { path: string }; output: { ok: boolean; message: string } }
     'tools.detect': { input: { rescan?: boolean }; output: ToolsInfo }
     'project.config': { output: ProjectConfigInfo }

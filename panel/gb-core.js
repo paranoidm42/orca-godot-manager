@@ -162,10 +162,21 @@
     views[name] = view;
   }
 
-  function rpc(name, input, timeoutMs) {
-    return window.orca.plugin.request(name, input, timeoutMs ? { timeoutMs: timeoutMs } : undefined).catch(function (err) {
-      throw new Error(err && err.message ? err.message : String(err));
+  // Orca refuses host calls for a moment while it (re)approves a plugin; refused calls never ran, so retrying is safe.
+  function retry(call, left) {
+    return call().catch(function (err) {
+      const message = err && err.message ? err.message : String(err);
+      if (left > 0 && message.indexOf('current consent') >= 0) {
+        return new Promise(function (done) { setTimeout(done, 1000); }).then(function () { return retry(call, left - 1); });
+      }
+      throw new Error(message);
     });
+  }
+
+  function rpc(name, input, timeoutMs) {
+    return retry(function () {
+      return window.orca.plugin.request(name, input, timeoutMs ? { timeoutMs: timeoutMs } : undefined);
+    }, 4);
   }
 
   function esc(value) {
@@ -339,6 +350,7 @@
     registerView: registerView,
     views: views,
     rpc: rpc,
+    retry: retry,
     esc: esc,
     q: q,
     setText: setText,

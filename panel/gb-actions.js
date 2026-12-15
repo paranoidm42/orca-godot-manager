@@ -558,7 +558,7 @@
 
     try {
       const [storedSettings, processes] = await Promise.all([
-        window.orca.settings.get(),
+        GB.retry(() => window.orca.settings.get(), 4),
         GB.rpc('game.processes', undefined)
       ]);
       const saved = {};
