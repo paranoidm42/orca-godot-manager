@@ -2,7 +2,7 @@
   'use strict';
   var container = null;
   var items = [], platform = '', busy = false, busyId = '', message = '', loaded = false;
-  var listenerAttached = false;
+  var skill = null;
 
   function esc(v) { return GB.esc(v == null ? '' : String(v)); }
   function errText(e) { return (e && e.message) ? e.message : String(e); }
@@ -46,6 +46,13 @@
       }
       h += '</div>';
     }
+    if (skill && skill.available) {
+      var allOk = skill.targets.length > 0, any = false;
+      for (var s = 0; s < skill.targets.length; s++) { if (!skill.targets[s].upToDate) allOk = false; if (skill.targets[s].installed) any = true; }
+      h += '<div class="gb-row gb-wrap"><div class="gb-grow"><div>Agent skill (godot-ops)</div><div class="gb-small gb-muted">Lets Claude Code run phone tests through this plugin.</div></div>';
+      h += allOk ? '<span class="gb-badge gb-badge-ok">Installed</span>' : '<button class="gb-btn gb-btn-sm gb-btn-success" data-action="skill-install"' + dis + '>' + GB.icon('download') + (any ? ' Update skill' : ' Install skill') + '</button>';
+      h += '</div>';
+    }
     h += '<div class="gb-hint">' + esc(message) + '</div>';
     GB.setHtml(container, h);
   }
@@ -55,6 +62,7 @@
       var res = await GB.rpc('prereq.status', undefined, 60000);
       platform = (res && res.platform) || '';
       items = (res && res.items) || [];
+      skill = await GB.rpc('skill.status', undefined, 10000);
     } catch (e) {
       message = errText(e);
     }
@@ -149,6 +157,9 @@
       runRecheck();
     } else if (action === 'install') {
       runInstall(btn.getAttribute('data-id'));
+    } else if (action === 'skill-install') {
+      busy = true; render();
+      GB.rpc('skill.install', {}, 15000).then(function (r) { message = (r && r.message) || ''; return refresh(); }, function (e) { message = errText(e); }).then(function () { busy = false; render(); });
     } else if (action === 'install-all') {
       runInstallAll();
     }
@@ -157,9 +168,9 @@
   function mount(el) {
     container = el;
     container.className = 'gb-card';
-    if (!listenerAttached) {
+    if (!container.__gbPrereq) {
       container.addEventListener('click', onClick);
-      listenerAttached = true;
+      container.__gbPrereq = true;
     }
     render();
     if (!loaded) {

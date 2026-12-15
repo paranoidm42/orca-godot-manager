@@ -52,6 +52,7 @@ import { createSaveOps, type SaveOps } from './saveOps'
 import { detectTests, testArgs } from './testRunner'
 import { detectTools, type ToolDetection, type ToolName } from './toolDetector'
 import { createPrereqs } from './prereqs'
+import { createSkillInstaller } from './skillInstaller'
 import { resolveTools, PROJECT_DEFAULTS, type ProjectConfig } from './configResolver'
 import { discoverProject, loadProjectConfig, saveProjectOverride } from './projectService'
 
@@ -1642,6 +1643,9 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     }
   })
   handle('prereq.status', async () => prereqs.status())
+  const skillInstaller = createSkillInstaller()
+  handle('skill.status', async () => skillInstaller.status())
+  handle('skill.install', async (input?: { id?: string }) => skillInstaller.install(input?.id))
   handle('prereq.install', async (input: { id: string }) => {
     const r = await prereqs.install(input?.id ?? '')
     toolDetection = null
