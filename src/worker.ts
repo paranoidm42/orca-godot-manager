@@ -857,6 +857,7 @@ async function startOwned(
     }
     process.status = 'exited'
     process.exitCode = code ?? -1
+    output(orca, id, 'system', `${label} exited with code ${process.exitCode}`)
     if (summaryOnExit) process.summary = getSummary(testOutput)
     owned.delete(id)
     emit(orca, 'game.process', process)
