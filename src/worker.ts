@@ -854,7 +854,10 @@ async function startOwned(
   child.stdout.on('data', (data: Buffer) => handleChunk('stdout', data))
   child.stderr.on('data', (data: Buffer) => handleChunk('stderr', data))
   child.on('error', (error) => output(orca, id, 'system', error.message))
-  child.on('close', (code) => {
+  let finished = false
+  const finish = (code: number | null) => {
+    if (finished) return
+    finished = true
     for (const stream of ['stdout', 'stderr'] as const) {
       if (streams[stream].pending) handleLine(stream, streams[stream].pending)
       flushSuppressed(stream)
@@ -866,7 +869,10 @@ async function startOwned(
     owned.delete(id)
     emit(orca, 'game.process', process)
     void afterExit(orca, process, child.pid, cwd)
-  })
+  }
+  child.on('close', finish)
+  // scrcpy leaves an adb daemon holding our pipes, so 'close' may never come: finish shortly after 'exit'.
+  child.on('exit', (code) => { setTimeout(() => finish(code), 400) })
   try {
     await new Promise<void>((resolveStarted, rejectStarted) => {
       child.once('spawn', () => resolveStarted())
