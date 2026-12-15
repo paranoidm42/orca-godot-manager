@@ -14,10 +14,14 @@ export interface SkillTarget {
 export function createSkillInstaller(opts: { home?: string; source?: string } = {}) {
   const home = opts.home ?? homedir();
   const source = opts.source ?? fileURLToPath(new URL('../skills/godot-mobile-test/SKILL.md', import.meta.url));
+  const skillFile = (...base: string[]) => path.join(home, ...base, 'skills', 'godot-mobile-test', 'SKILL.md');
+  // Shared folder (Codex, Gemini, Copilot) is always offered; per-agent folders only when that agent exists on this machine.
   const targets = [
-    { id: 'claude', label: 'Claude Code', file: path.join(home, '.claude', 'skills', 'godot-mobile-test', 'SKILL.md') },
-    { id: 'agents', label: 'Codex and other agents (~/.agents)', file: path.join(home, '.agents', 'skills', 'godot-mobile-test', 'SKILL.md') },
-  ];
+    { id: 'agents', label: 'Codex, Gemini, Copilot (~/.agents)', file: skillFile('.agents'), dir: '' },
+    { id: 'claude', label: 'Claude Code', file: skillFile('.claude'), dir: path.join(home, '.claude') },
+    { id: 'antigravity', label: 'Antigravity', file: path.join(home, '.gemini', 'config', 'skills', 'godot-mobile-test', 'SKILL.md'), dir: path.join(home, '.gemini', 'config') },
+    { id: 'codex', label: 'Codex (~/.codex)', file: skillFile('.codex'), dir: path.join(home, '.codex') }
+  ].filter((t) => t.dir === '' || existsSync(t.dir)).map(({ dir: _dir, ...t }) => t);
 
   const read = (f: string): string | null => {
     try {

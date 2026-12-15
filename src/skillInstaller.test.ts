@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync, existsSync, readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync, existsSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createSkillInstaller } from './skillInstaller.ts';
@@ -10,8 +10,10 @@ test('skill installer writes, detects drift and reports missing source', () => {
   try {
     const source = join(dir, 'SKILL.md');
     writeFileSync(source, 'v1');
+    mkdirSync(join(dir, '.claude'));
 
     const installer = createSkillInstaller({ home: dir, source });
+    assert.deepEqual(installer.status().targets.map((x) => x.id), ['agents', 'claude']);
 
     const target = join(dir, '.claude', 'skills', 'godot-mobile-test', 'SKILL.md');
     assert.equal(existsSync(target), false);
