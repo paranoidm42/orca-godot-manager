@@ -1,5 +1,5 @@
 ---
-name: godot-ops
+name: godot-mobile-test
 description: Run phone tests for a Godot game through the Godot Builder Orca plugin (physical phones or emulators on the user's SSH servers, remote emulator pixel_api35, ADB tunnel, APK build/install/launch, screenshots, taps, logcat). Use when asked to test on the phone or emulator ("telefon testi", "test on device"), or to start or stop the remote AVD or tunnel.
 ---
 

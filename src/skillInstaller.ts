@@ -13,10 +13,10 @@ export interface SkillTarget {
 
 export function createSkillInstaller(opts: { home?: string; source?: string } = {}) {
   const home = opts.home ?? homedir();
-  const source = opts.source ?? fileURLToPath(new URL('../skills/godot-ops/SKILL.md', import.meta.url));
+  const source = opts.source ?? fileURLToPath(new URL('../skills/godot-mobile-test/SKILL.md', import.meta.url));
   const targets = [
-    { id: 'claude', label: 'Claude Code', file: path.join(home, '.claude', 'skills', 'godot-ops', 'SKILL.md') },
-    { id: 'agents', label: 'Other agents (~/.agents)', file: path.join(home, '.agents', 'skills', 'godot-ops', 'SKILL.md') },
+    { id: 'claude', label: 'Claude Code', file: path.join(home, '.claude', 'skills', 'godot-mobile-test', 'SKILL.md') },
+    { id: 'agents', label: 'Other agents (~/.agents)', file: path.join(home, '.agents', 'skills', 'godot-mobile-test', 'SKILL.md') },
   ];
 
   const read = (f: string): string | null => {
@@ -56,8 +56,21 @@ export function createSkillInstaller(opts: { home?: string; source?: string } = 
       const msg = e instanceof Error ? e.message : String(e);
       return { ok: false, message: `Could not write the skill: ${msg}` };
     }
-    return { ok: true, message: `Installed godot-ops for ${selected.map((t) => t.label).join(', ')}.` };
+    return { ok: true, message: `Installed godot-mobile-test for ${selected.map((t) => t.label).join(', ')}.` };
   };
 
-  return { status, install };
+  // Called on worker start, i.e. after every plugin update: refresh copies the user already installed.
+  const sync = (): number => {
+    const src = read(source);
+    if (src === null) return 0;
+    let n = 0;
+    for (const t of targets) {
+      const cur = read(t.file);
+      if (cur === null || cur === src) continue;
+      try { writeFileSync(t.file, src); n++; } catch { /* best effort */ }
+    }
+    return n;
+  };
+
+  return { status, install, sync };
 }

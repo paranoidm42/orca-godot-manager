@@ -1644,6 +1644,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   })
   handle('prereq.status', async () => prereqs.status())
   const skillInstaller = createSkillInstaller()
+  try { skillInstaller.sync() } catch { /* never block startup */ }
   handle('skill.status', async () => skillInstaller.status())
   handle('skill.install', async (input?: { id?: string }) => skillInstaller.install(input?.id))
   handle('prereq.install', async (input: { id: string }) => {

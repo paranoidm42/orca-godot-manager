@@ -13,7 +13,7 @@ test('skill installer writes, detects drift and reports missing source', () => {
 
     const installer = createSkillInstaller({ home: dir, source });
 
-    const target = join(dir, '.claude', 'skills', 'godot-ops', 'SKILL.md');
+    const target = join(dir, '.claude', 'skills', 'godot-mobile-test', 'SKILL.md');
     assert.equal(existsSync(target), false);
 
     const installRes = installer.install('claude');
