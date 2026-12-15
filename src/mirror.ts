@@ -5,6 +5,7 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import { windowsProjectCheck } from './mirrorWindows.ts';
 import { installWindowsAgent } from './mirrorAgent.ts';
+import { SSH_TARGET_RE } from './validate.ts';
 
 export type ExecResult = { code: number; stdout: string; stderr: string };
 export type Exec = (file: string, args: string[], env: NodeJS.ProcessEnv, timeoutMs: number, detachedOutput?: boolean) => Promise<ExecResult>;
@@ -12,7 +13,6 @@ export type MirrorInfo = { name: string; target: string; remotePath: string; loc
 export type MirrorResult = { ok: boolean; message: string };
 
 const CAP = 1024 * 1024;
-const TARGET_RE = /^(?!-)[A-Za-z0-9._@:\[\]-]+$/;
 const NAME_RE = /^gb-[a-z0-9-]+$/;
 
 export const DEFAULT_IGNORES = ['.godot/', '.game-ops-backups/', '/build/', '/android/build/'];
@@ -347,7 +347,7 @@ export function createMirrors(deps: {
     }
     const patterns = parsedExcludes.patterns;
     const target = (input.target ?? '').trim();
-    if (!TARGET_RE.test(target)) {
+    if (!SSH_TARGET_RE.test(target)) {
       return { ok: false, message: 'Invalid target', localPath: null };
     }
     let remotePath = (input.remotePath ?? '').trim();

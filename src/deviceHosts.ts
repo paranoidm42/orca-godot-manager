@@ -1,3 +1,4 @@
+import { SSH_TARGET_RE, SERIAL_RE } from './validate.ts';
 export interface CmdResult { code: number; stdout: string; stderr: string }
 export interface HostLink { target: string; serial: string; localPort: number; remoteHost: string; remotePort: number; forwarded: boolean; switched: boolean }
 export interface HostsSaved { hosts: string[]; links: HostLink[] }
@@ -14,8 +15,6 @@ export interface HostDeps {
   save(value: HostsSaved): Promise<void>
 }
 
-const TARGET_RE = /^(?!-)[A-Za-z0-9._@:\[\]-]+$/;
-const SERIAL_RE = /^(?!-)[A-Za-z0-9._:-]+$/;
 
 function tunnelArgs(link: HostLink): string[] {
   return [
@@ -78,7 +77,7 @@ export function createDeviceHosts(deps: HostDeps) {
 
   const add = async (target: string): Promise<{ ok: boolean; message: string }> => {
     const t = target.trim();
-    if (!TARGET_RE.test(t)) return { ok: false, message: 'Invalid target' };
+    if (!SSH_TARGET_RE.test(t)) return { ok: false, message: 'Invalid target' };
     const saved = await deps.load();
     if (!saved.hosts.includes(t)) {
       saved.hosts.push(t);
@@ -89,7 +88,7 @@ export function createDeviceHosts(deps: HostDeps) {
 
   const scan = async (target: string): Promise<{ ok: boolean; message: string; devices: HostDevice[] }> => {
     const t = target.trim();
-    if (!TARGET_RE.test(t)) return { ok: false, message: 'Invalid target', devices: [] };
+    if (!SSH_TARGET_RE.test(t)) return { ok: false, message: 'Invalid target', devices: [] };
     const saved = await deps.load();
     if (!saved.hosts.includes(t)) return { ok: false, message: 'Host not saved', devices: [] };
     const res = await remote(t, undefined, ['devices', '-l']);
@@ -119,7 +118,7 @@ export function createDeviceHosts(deps: HostDeps) {
   const disconnect = async (target: string, serial: string): Promise<{ ok: boolean; message: string }> => {
     const t = target.trim();
     const s = serial.trim();
-    if (!TARGET_RE.test(t) || !SERIAL_RE.test(s)) return { ok: false, message: 'Invalid target or serial' };
+    if (!SSH_TARGET_RE.test(t) || !SERIAL_RE.test(s)) return { ok: false, message: 'Invalid target or serial' };
     const saved0 = await deps.load();
     if (!saved0.hosts.includes(t)) return { ok: false, message: 'Host not saved' };
     const link = saved0.links.find((l) => l.target === t && l.serial === s);
@@ -157,7 +156,7 @@ export function createDeviceHosts(deps: HostDeps) {
 
   const remove = async (target: string): Promise<{ ok: boolean; message: string }> => {
     const t = target.trim();
-    if (!TARGET_RE.test(t)) return { ok: false, message: 'Invalid target' };
+    if (!SSH_TARGET_RE.test(t)) return { ok: false, message: 'Invalid target' };
     const saved0 = await deps.load();
     if (!saved0.hosts.includes(t)) return { ok: false, message: 'Host not found' };
     for (const link of saved0.links.filter((l) => l.target === t)) {
@@ -173,7 +172,7 @@ export function createDeviceHosts(deps: HostDeps) {
   const connect = async (target: string, serial: string): Promise<{ ok: boolean; message: string; localSerial: string | null }> => {
     const t = target.trim();
     const s = serial.trim();
-    if (!TARGET_RE.test(t) || !SERIAL_RE.test(s)) {
+    if (!SSH_TARGET_RE.test(t) || !SERIAL_RE.test(s)) {
       return { ok: false, message: 'Invalid target or serial', localSerial: null };
     }
     let saved = await deps.load();

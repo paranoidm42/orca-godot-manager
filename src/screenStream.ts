@@ -1,5 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { createH264Splitter } from './h264Splitter.ts';
+import { SERIAL_RE } from './validate.ts';
 
 export interface StreamChild {
   stdout: EventEmitter;
@@ -30,7 +31,6 @@ export interface ScreenStreamDeps {
   restartMs?: number;
 }
 
-const SERIAL_RE = /^(?!-)[A-Za-z0-9._:-]+$/;
 const MAX_BATCH_B64 = 180000;
 
 export function createScreenStream(deps: ScreenStreamDeps): {

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { Exec } from './mirror.ts';
 
-const TARGET_RE = /^(?!-)[A-Za-z0-9._@:\[\]-]+$/;
+import { SSH_TARGET_RE } from './validate.ts';
 
 export async function installServerSkill(opts: {
   target: string;
@@ -12,7 +12,7 @@ export async function installServerSkill(opts: {
   source?: string;
 }): Promise<{ ok: boolean; message: string }> {
   const target = (opts.target ?? '').trim();
-  if (!TARGET_RE.test(target)) {
+  if (!SSH_TARGET_RE.test(target)) {
     return { ok: false, message: 'Invalid server' };
   }
 

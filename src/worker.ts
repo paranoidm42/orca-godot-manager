@@ -1338,8 +1338,25 @@ async function webState(orca: OrcaWorkerApi): Promise<WebState> {
   }
 }
 
+// A command from the project's own .godot-builder.json is untrusted (git/server mirrors): ask once per command.
+let pendingWebCmd = ''
+
 async function buildWeb(orca: OrcaWorkerApi): Promise<WebResult> {
-  const values = await projectValues(orca)
+  const cfg = await projectConfigInfo(orca)
+  const values = cfg.values
+  const cmd = values.customWebBuildCmd.trim()
+  if (cmd !== '' && cfg.sources.customWebBuildCmd === 'override') {
+    const key = `webCmdApproved:${cfg.projectRoot}`
+    if (await orca.storage.get(key) !== cmd) {
+      const marker = `${cfg.projectRoot}\n${cmd}`
+      if (pendingWebCmd !== marker) {
+        pendingWebCmd = marker
+        return { ok: false, message: `This project's .godot-builder.json wants to run a shell command: ${cmd}\nOnly continue if you trust the project. Press Build Web again to approve it.`, state: await webState(orca) }
+      }
+      await orca.storage.set(key, cmd)
+      pendingWebCmd = ''
+    }
+  }
   const config = await settings(orca)
   const root = await activeRoot(orca)
   if (!root || !existsSync(join(root, 'project.godot'))) {

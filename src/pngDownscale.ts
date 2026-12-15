@@ -92,6 +92,7 @@ export function downscalePng(
   const bitDepth = ihdr[8];
   const colorType = ihdr[9];
   const interlace = ihdr[12];
+  if (width < 1 || height < 1 || width > 8192 || height > 16384) return null;
 
   if (bitDepth !== 8) return null;
   if (interlace !== 0) return null;
@@ -105,7 +106,7 @@ export function downscalePng(
   const compressed = Buffer.concat(idatParts);
   let inflated: Buffer;
   try {
-    inflated = inflateSync(compressed);
+    inflated = inflateSync(compressed, { maxOutputLength: height * (1 + width * channels) + 1024 });
   } catch {
     return null;
   }

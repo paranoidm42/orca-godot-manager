@@ -3,11 +3,11 @@ import { defaultExec } from './mirror.ts';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
+import { SSH_TARGET_RE } from './validate.ts';
 
 export type ConnectResult = { ok: boolean; message: string; target: string; os: 'posix' | 'windows'; home: string };
 export type BrowseResult = { ok: boolean; message: string; path: string; parent: string; isProject: boolean; entries: { name: string; path: string; isProject: boolean }[] };
 
-const HOST_RE = /^(?!-)[A-Za-z0-9._@\[\]:-]+$/;
 
 function lastNonEmptyLine(text: string): string {
   const lines = text.split(/[\r\n]+/);
@@ -124,7 +124,7 @@ export function createServerSsh(deps: { env: NodeJS.ProcessEnv; home?: string; e
   const connect = async (input: { host: string; port?: string; key?: string; jump?: string }): Promise<ConnectResult> => {
     const fail = (message: string): ConnectResult => ({ ok: false, message, target: '', os: 'posix', home: '' });
     const hostRaw = (input.host ?? '').trim();
-    if (!hostRaw || /\s/.test(hostRaw) || !HOST_RE.test(hostRaw)) {
+    if (!hostRaw || /\s/.test(hostRaw) || !SSH_TARGET_RE.test(hostRaw)) {
       return fail('Invalid server');
     }
     const portRaw = input.port !== undefined ? String(input.port).trim() : '';
@@ -145,7 +145,7 @@ export function createServerSsh(deps: { env: NodeJS.ProcessEnv; home?: string; e
       if (!existsSync(key)) return fail(`Key file not found: ${key}`);
     }
     const jump = (input.jump ?? '').trim();
-    if (jump && (/\s/.test(jump) || !HOST_RE.test(jump))) return fail('Invalid jump host');
+    if (jump && (/\s/.test(jump) || !SSH_TARGET_RE.test(jump))) return fail('Invalid jump host');
     let target = hostRaw;
     let alias: string | undefined;
     if (port || key || jump) {
@@ -184,7 +184,7 @@ export function createServerSsh(deps: { env: NodeJS.ProcessEnv; home?: string; e
   const browse = async (input: { target: string; os: 'posix' | 'windows'; path?: string }): Promise<BrowseResult> => {
     const failResult = (message: string): BrowseResult => ({ ok: false, message, path: '', parent: '', isProject: false, entries: [] });
     const target = (input.target ?? '').trim();
-    if (!target || /\s/.test(target) || !HOST_RE.test(target)) {
+    if (!target || /\s/.test(target) || !SSH_TARGET_RE.test(target)) {
       return failResult('Invalid server');
     }
     const rawPath = input.path && input.path.trim() ? input.path.trim() : '~';
