@@ -134,9 +134,9 @@
     var serial = btn.getAttribute('data-serial');
     var el = admin ? adminEl : androidEl;
     if (action === 'add') {
+      var val = inputValue.trim();
       if (!val) { run(async function () { return 'Type the server in the first box (user@host). Port, key and jump host are the optional boxes below.'; }, el); return; }
       if (keyValue.trim() && keyValue.indexOf('@') > -1 && !/[\\/]/.test(keyValue)) { run(async function () { return 'The key box wants a key file path, not user@host.'; }, el); return; }
-      if (!val) return;
       run(async function () {
         if (portValue.trim() || keyValue.trim() || jumpValue.trim()) {
           // port and key live in ~/.ssh/config under a gb-… name, which becomes the server entry
