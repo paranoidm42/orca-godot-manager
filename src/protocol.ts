@@ -214,6 +214,7 @@ declare module 'orca' {
     'prereq.status': { output: { platform: string; items: Array<{ id: string; label: string; installed: boolean; detail: string; canInstall: boolean; hint: string }> } }
     'skill.status': { output: { available: boolean; targets: Array<{ id: string; label: string; file: string; installed: boolean; upToDate: boolean }> } }
     'skill.install': { input: { id?: string }; output: { ok: boolean; message: string } }
+    'skill.installServer': { input: { target: string }; output: { ok: boolean; message: string } }
     'prereq.install': { input: { id: string }; output: { ok: boolean; message: string } }
     'project.config': { output: ProjectConfigInfo }
     'project.saveOverride': { input: { values: Partial<ProjectConfig> }; output: { ok: boolean; message: string; config?: ProjectConfigInfo } }

@@ -3,6 +3,7 @@
   var container = null;
   var items = [], platform = '', busy = false, busyId = '', message = '', loaded = false;
   var skill = null;
+  var serverTargets = [], chosenServer = '';
 
   function esc(v) { return GB.esc(v == null ? '' : String(v)); }
   function errText(e) { return (e && e.message) ? e.message : String(e); }
@@ -52,6 +53,20 @@
       h += '<div class="gb-row gb-wrap"><div class="gb-grow"><div>Agent skill (godot-mobile-test)</div><div class="gb-small gb-muted">Lets Claude Code run phone tests through this plugin.</div></div>';
       h += allOk ? '<span class="gb-badge gb-badge-ok">Installed</span>' : '<button class="gb-btn gb-btn-sm gb-btn-success" data-action="skill-install"' + dis + '>' + GB.icon('download') + (any ? ' Update skill' : ' Install skill') + '</button>';
       h += '</div>';
+      h += '<div class="gb-row gb-wrap"><div class="gb-grow"><div>Agent skill on a server</div><div class="gb-small gb-muted">Installs the server-side phone-test skill where your agent works on the game (adb runs there).</div></div></div>';
+      h += '<div class="gb-row gb-wrap">';
+      h += '<select class="gb-input gb-mono gb-grow" data-role="skill-server" aria-label="Server"' + dis + '>';
+      if (serverTargets.length === 0) {
+        h += '<option value="" disabled selected>No servers known</option>';
+      } else {
+        for (var t = 0; t < serverTargets.length; t++) {
+          var tgt = serverTargets[t];
+          h += '<option value="' + esc(tgt) + '"' + (tgt === chosenServer ? ' selected' : '') + '>' + esc(tgt) + '</option>';
+        }
+      }
+      h += '</select>';
+      h += '<button class="gb-btn gb-btn-sm gb-btn-success" data-action="skill-server"' + (busy || serverTargets.length === 0 ? ' disabled' : '') + '>' + GB.icon('download') + ' Install on server</button>';
+      h += '</div>';
     }
     h += '<div class="gb-hint">' + esc(message) + '</div>';
     GB.setHtml(container, h);
@@ -63,6 +78,29 @@
       platform = (res && res.platform) || '';
       items = (res && res.items) || [];
       skill = await GB.rpc('skill.status', undefined, 10000);
+      var list = [];
+      try {
+        var hr = await GB.rpc('hosts.list', undefined, 10000);
+        var hosts = (hr && hr.hosts) || [];
+        for (var a = 0; a < hosts.length; a++) { if (typeof hosts[a] === 'string' && hosts[a]) list.push(hosts[a]); }
+      } catch (_) {}
+      try {
+        var mr = await GB.rpc('mirror.list', undefined, 10000);
+        var mirrors = (mr && mr.mirrors) || [];
+        for (var b = 0; b < mirrors.length; b++) {
+          var mt = mirrors[b] && mirrors[b].target;
+          if (typeof mt === 'string' && mt) list.push(mt);
+        }
+      } catch (_) {}
+      try {
+        var rt = GB.state && GB.state.settings && GB.state.settings.remoteDeviceTarget;
+        rt = rt == null ? '' : String(rt).trim();
+        if (rt) list.push(rt);
+      } catch (_) {}
+      var uniq = [];
+      for (var c = 0; c < list.length; c++) { if (uniq.indexOf(list[c]) === -1) uniq.push(list[c]); }
+      serverTargets = uniq;
+      if (uniq.indexOf(chosenServer) === -1) chosenServer = uniq.length ? uniq[0] : '';
     } catch (e) {
       message = errText(e);
     }
@@ -160,6 +198,19 @@
     } else if (action === 'skill-install') {
       busy = true; render();
       GB.rpc('skill.install', {}, 15000).then(function (r) { message = (r && r.message) || ''; return refresh(); }, function (e) { message = errText(e); }).then(function () { busy = false; render(); });
+    } else if (action === 'skill-server') {
+      if (busy || !chosenServer) return;
+      busy = true;
+      message = 'Installing on ' + chosenServer + '…';
+      render();
+      GB.rpc('skill.installServer', { target: chosenServer }, 60000).then(function (r) {
+        message = (r && r.message) || '';
+      }, function (e) {
+        message = errText(e);
+      }).then(function () {
+        busy = false;
+        render();
+      });
     } else if (action === 'install-all') {
       runInstallAll();
     }
@@ -171,6 +222,14 @@
     if (!container.__gbPrereq) {
       container.addEventListener('click', onClick);
       container.__gbPrereq = true;
+    }
+    if (!container.__gbPrereqChange) {
+      container.addEventListener('change', function (e) {
+        var sel = e.target && e.target.closest ? e.target.closest('select[data-role="skill-server"]') : null;
+        if (!sel) return;
+        chosenServer = sel.value;
+      });
+      container.__gbPrereqChange = true;
     }
     render();
     if (!loaded) {

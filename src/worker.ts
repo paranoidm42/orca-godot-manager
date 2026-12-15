@@ -53,6 +53,7 @@ import { detectTests, testArgs } from './testRunner'
 import { detectTools, type ToolDetection, type ToolName } from './toolDetector'
 import { createPrereqs } from './prereqs'
 import { createSkillInstaller } from './skillInstaller'
+import { installServerSkill } from './skillRemote'
 import { pressDeviceKey } from './deviceKeys'
 import { isSerial, touchArgs } from './deviceScreen'
 import { downscalePng } from './pngDownscale'
@@ -1656,6 +1657,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   try { skillInstaller.sync() } catch { /* never block startup */ }
   handle('skill.status', async () => skillInstaller.status())
   handle('skill.install', async (input?: { id?: string }) => skillInstaller.install(input?.id))
+  handle('skill.installServer', async (input: { target?: string }) => installServerSkill({ target: input?.target ?? '', exec: defaultExec, env: childEnv() }))
   handle('prereq.install', async (input: { id: string }) => {
     const r = await prereqs.install(input?.id ?? '')
     toolDetection = null
