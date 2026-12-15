@@ -19,6 +19,7 @@
           </div>
           <div data-role="devices"></div>
         </div>
+        <div data-role="live"></div>
         <div class="gb-card">
           <div class="gb-card-head">
             <div class="gb-card-title">Device tools</div>
@@ -95,6 +96,7 @@
     `
 
     GB.hostsCard.mount(GB.q(root, '[data-role="hosts"]'))
+    GB.liveView.mount(GB.q(root, '[data-role="live"]'))
     GB.dropZone.mount(GB.q(root, '[data-role="drop"]'))
 
     root.addEventListener('click', (event) => {

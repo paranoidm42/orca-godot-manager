@@ -241,6 +241,8 @@ declare module 'orca' {
     'android.package': { input: { action: 'launch' | 'stop' | 'uninstall'; serial?: string }; output: AndroidResult }
     'android.scrcpy': { input: { serial?: string }; output: AndroidResult }
     'android.key': { input: { key: string; serial?: string }; output: AndroidResult }
+    'android.frame': { input: { serial?: string }; output: { ok: boolean; message: string; image?: string; width?: number; height?: number } }
+    'android.touch': { input: { serial?: string; kind: string; x: number; y: number; x2?: number; y2?: number; ms?: number }; output: { ok: boolean; message: string } }
     'android.upload': { input: { id: string; serial: string; name: string; size: number; offset: number; data: string; modified?: number }; output: { ok: boolean; message: string; state: 'receiving' | 'working' | 'done' | 'failed'; received: number; direct?: boolean } }
     'android.uploadStatus': { input: { id: string }; output: { ok: boolean; message: string; state: 'receiving' | 'working' | 'done' | 'failed'; received: number; direct?: boolean } }
     'android.uploadCancel': { input: { id: string }; output: { ok: boolean; message: string; state: 'receiving' | 'working' | 'done' | 'failed'; received: number; direct?: boolean } }

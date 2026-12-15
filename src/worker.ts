@@ -54,6 +54,8 @@ import { detectTools, type ToolDetection, type ToolName } from './toolDetector'
 import { createPrereqs } from './prereqs'
 import { createSkillInstaller } from './skillInstaller'
 import { pressDeviceKey } from './deviceKeys'
+import { isSerial, touchArgs } from './deviceScreen'
+import { downscalePng } from './pngDownscale'
 import { resolveTools, PROJECT_DEFAULTS, type ProjectConfig } from './configResolver'
 import { discoverProject, loadProjectConfig, saveProjectOverride } from './projectService'
 
@@ -1688,6 +1690,26 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   handle('android.install', async ({ serial }) => installApk(orca, serial))
   handle('android.package', async ({ action, serial }) => androidPackage(orca, action, serial))
   handle('android.scrcpy', async ({ serial }) => startAndroidProcess(orca, 'scrcpy', serial))
+  handle('android.frame', async ({ serial }: { serial?: string }) => {
+    if (!isSerial(serial)) return { ok: false, message: 'No device selected.' }
+    const config = await settings(orca)
+    const child = spawn(config.adbPath, ['-s', serial, 'exec-out', 'screencap', '-p'], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
+    const c = await collectScreenshot(child, MAX_SCREENSHOT_BYTES, 10000)
+    if (c.tooLarge || c.timedOut || c.code !== 0 || !c.image) return { ok: false, message: c.stderr || 'Frame failed.' }
+    // Replies are capped at 1 MiB, so shrink the frame until its base64 fits.
+    const src = Buffer.from(c.image, 'base64')
+    for (const w of [540, 400, 300, 220]) {
+      const d = downscalePng(src, w)
+      if (d && (d.png.length * 4) / 3 < 900_000) return { ok: true, message: '', image: d.png.toString('base64'), width: d.srcWidth, height: d.srcHeight }
+    }
+    return { ok: false, message: 'Frame is too large to show.' }
+  })
+  handle('android.touch', async (input: { serial?: string; kind: string; x: number; y: number; x2?: number; y2?: number; ms?: number }) => {
+    const args = touchArgs(input)
+    if (!isSerial(input.serial) || !args) return { ok: false, message: 'Invalid touch.' }
+    const r = await run((await settings(orca)).adbPath, ['-s', input.serial, ...args])
+    return { ok: r.code === 0, message: r.stderr || r.stdout }
+  })
   handle('android.key', async ({ key, serial }) => withDevice(orca, serial, async (config, s) => {
     const r = await pressDeviceKey((a) => run(config.adbPath, ['-s', s, ...a]), key)
     return { ok: r.ok, message: r.message, state: await androidState(orca, s, { includeRemote: false }) }
