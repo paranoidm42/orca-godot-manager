@@ -780,13 +780,14 @@ async function startOwned(
   cmd: string,
   args: string[],
   cwd?: string,
-  summaryOnExit = false
+  summaryOnExit = false,
+  showWindow = false // a GUI window started with windowsHide can stay invisible on Windows
 ): Promise<GameProcess> {
   if (owned.has(id)) throw new Error(`${label} is already running`)
   if (owned.size >= MAX_OWNED_PROCESSES) throw new Error('The maximum number of active Godot Builder processes is already running.')
   let child: OwnedChildProcess
   try {
-    child = spawn(cmd, args, { cwd, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: childEnv() })
+    child = spawn(cmd, args, { cwd, windowsHide: !showWindow, stdio: ['ignore', 'pipe', 'pipe'], env: childEnv() })
   } catch (error) {
     throw new Error(error instanceof Error ? error.message : String(error))
   }
@@ -875,6 +876,7 @@ async function startOwned(
     emit(orca, 'game.process', process)
     throw error
   }
+  output(orca, id, 'system', `Started: ${cmd} ${args.join(' ')}`)
   emit(orca, 'game.process', process)
   return process
 }
@@ -902,7 +904,7 @@ async function startGodot(
   if (mode === 'editor') args.push('--editor')
   if (mode === 'import') args.push('--headless', '--editor', '--import', '--quit')
   try {
-    return { ok: true, message: `${labels[mode]} started`, process: await startOwned(orca, id, labels[mode], executable, args, root) }
+    return { ok: true, message: `${labels[mode]} started`, process: await startOwned(orca, id, labels[mode], executable, args, root, false, mode !== 'import') }
   } catch (error) {
     return { ok: false, message: `Could not start Godot: ${error instanceof Error ? error.message : String(error)}` }
   }
@@ -1488,7 +1490,7 @@ async function startAndroidProcess(orca: OrcaWorkerApi, label: string, serial?: 
   return withDevice(orca, serial, async (config, selectedSerial) => {
     try {
       const id = `android-scrcpy-${selectedSerial}`
-      await startOwned(orca, id, label, config.scrcpyPath || 'scrcpy', ['-s', selectedSerial])
+      await startOwned(orca, id, label, config.scrcpyPath || 'scrcpy', ['-s', selectedSerial], undefined, false, true)
       return { ok: true, message: `${label} started.`, state: await androidState(orca, selectedSerial, { includeRemote: false }) }
     } catch (error) {
       return { ok: false, message: error instanceof Error ? error.message : String(error), state: await androidState(orca, selectedSerial, { includeRemote: false }) }
