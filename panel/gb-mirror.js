@@ -183,6 +183,7 @@
       installHint = (res && res.installHint) || '';
       defaultRoot = (res && res.defaultRoot) || '';
       mirrors = (res && res.mirrors) || [];
+      if (GB.targetCard && GB.targetCard.setMirrors) GB.targetCard.setMirrors(mirrors);
       message = (res && res.message) || message;
     } finally {
       refreshing = false;
@@ -522,5 +523,11 @@
     firstLoad();
   }
 
-  GB.mirrorCard = { mount: mount };
+  function openAdd() {
+    expanded = true; addExpanded = true;
+    render();
+    if (containerEl && containerEl.scrollIntoView) containerEl.scrollIntoView({ block: 'nearest' });
+  }
+
+  GB.mirrorCard = { mount: mount, openAdd: openAdd };
 })();

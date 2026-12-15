@@ -5,6 +5,7 @@
   var state = { resolution: null, busy: false };
   var typedPath = '', picking = false, message = '', shownPath = '', pendingBranch = '';
   var moreOpen = false;
+  var mirrors = [];
 
   function esc(v) { return GB.esc(v == null ? '' : String(v)); }
   function errText(e) { return (e && e.message) ? e.message : String(e); }
@@ -17,6 +18,8 @@
     }
     return String(p);
   }
+
+  function normPath(p) { return String(p == null ? '' : p).replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase(); }
 
   function findActive(resolution) {
     if (!resolution) return null;
@@ -48,9 +51,85 @@
 
     // Head
     h += '<div class="gb-row">';
-    h += '<div class="gb-card-title">' + GB.icon('folder') + ' ' + esc(activePath ? folderName(activePath) : 'Project') + '</div>';
-    h += '<span class="gb-grow"></span>';
-    h += '<button class="gb-btn gb-btn-ghost gb-btn-sm gb-btn-icon" data-action="target-pick" aria-label="Choose folder…" title="Choose folder…"' + dis + '>' + GB.icon('folder') + '</button>';
+    h += '<select class="gb-select gb-grow gb-btn-sm" data-role="target-project" aria-label="Project" title="Project"' + dis + '>';
+
+    // Build project options
+    var projects = (resolution && resolution.projects) || [];
+    var mirrorLocal = {};
+    for (var mi = 0; mi < mirrors.length; mi++) {
+      if (mirrors[mi] && mirrors[mi].localPath) mirrorLocal[normPath(mirrors[mi].localPath)] = true;
+    }
+
+    var group1 = [];
+    var seen1 = {};
+    function addGroup1(path) {
+      if (!path) return;
+      var key = normPath(path);
+      if (!key || seen1[key] || mirrorLocal[key]) return;
+      seen1[key] = true;
+      group1.push(path);
+    }
+
+    var otherCount = 0;
+    for (var pi = 0; pi < projects.length; pi++) {
+      var pp = projects[pi];
+      if (!pp || !pp.path) continue;
+      if (pp.source === 'worktree') continue;
+      addGroup1(pp.path);
+      otherCount++;
+    }
+
+    if (activePath) {
+      var activeNorm = normPath(activePath);
+      if (!seen1[activeNorm] && !mirrorLocal[activeNorm]) {
+        if (active && active.path === activePath) addGroup1(activePath);
+        else if (!otherCount) {
+          // active is worktree or unreferenced
+          if (!active || active.source !== 'worktree') addGroup1(activePath);
+        }
+      }
+    }
+    if (active && active.path && active.source === 'worktree' && !mirrorLocal[normPath(active.path)] && !seen1[normPath(active.path)]) {
+      addGroup1(active.path);
+    }
+    if (activePath && !seen1[normPath(activePath)] && !mirrorLocal[normPath(activePath)]) {
+      // ensure active option present
+      if (!(active && active.path === activePath)) addGroup1(activePath);
+    }
+
+    var activeN = normPath(activePath);
+    if (group1.length > 0) {
+      h += '<optgroup label="This PC">';
+      for (var g1 = 0; g1 < group1.length; g1++) {
+        var gp = group1[g1];
+        var gsel = (normPath(gp) === activeN) ? ' selected' : '';
+        h += '<option value="' + esc(gp) + '"' + gsel + '>' + esc(folderName(gp)) + '</option>';
+      }
+      h += '</optgroup>';
+    }
+    if (mirrors.length > 0) {
+      var mirrorOpts = '';
+      var seenM = {};
+      for (var mm = 0; mm < mirrors.length; mm++) {
+        var m2 = mirrors[mm];
+        if (!m2 || !m2.localPath) continue;
+        var mkey = normPath(m2.localPath);
+        if (seenM[mkey]) continue;
+        seenM[mkey] = true;
+        var msel = (mkey === activeN) ? ' selected' : '';
+        var mtext = folderName(m2.remotePath || m2.localPath) + ' · ' + (m2.target || '');
+        mirrorOpts += '<option value="' + esc(m2.localPath) + '"' + msel + '>' + esc(mtext) + '</option>';
+      }
+      if (mirrorOpts) {
+        h += '<optgroup label="Server folders">' + mirrorOpts + '</optgroup>';
+      }
+    }
+    if (h.indexOf('<option') === -1) {
+      h += '<option value="" selected disabled>No project yet</option>';
+    }
+    h += '</select>';
+    h += '<button class="gb-btn gb-btn-ghost gb-btn-sm gb-btn-icon" data-action="target-pick" aria-label="Add local folder…" title="Add local folder…"' + dis + '>' + GB.icon('folder') + '</button>';
+    h += '<button class="gb-btn gb-btn-ghost gb-btn-sm gb-btn-icon" data-action="target-add-server" aria-label="Add server folder…" title="Add server folder…"' + dis + '>' + GB.icon('server') + '</button>';
     h += '<button class="gb-btn gb-btn-ghost gb-btn-sm gb-btn-icon" data-action="target-refresh" aria-label="Refresh" title="Refresh"' + dis + '>' + GB.icon('refresh') + '</button>';
     h += '</div>';
 
@@ -65,15 +144,12 @@
       h += '<div class="gb-hint">This folder has no project.godot.</div>';
     }
 
-    // Collect worktrees / recents
+    // Collect worktrees
     var worktrees = [];
-    var recents = [];
-    var projects = (resolution && resolution.projects) || [];
     for (var i = 0; i < projects.length; i++) {
       var p = projects[i];
       if (!p) continue;
       if (p.source === 'worktree') worktrees.push(p);
-      else if (p.source === 'recent' && p.path !== activePath && !p.active) recents.push(p);
     }
 
     var branches = (resolution && resolution.branches) || [];
@@ -144,15 +220,6 @@
     h += '<input class="gb-input gb-mono gb-grow" data-role="target-path" aria-label="Project folder" placeholder="or type a folder path" value="' + esc(typedPath) + '"' + (busy ? ' disabled' : '') + '>';
     h += '<button class="gb-btn gb-btn-sm gb-btn-ghost" data-action="target-use"' + dis + '>Use</button>';
     h += '</div>';
-    if (recents.length > 0) {
-      h += '<select class="gb-select" data-role="target-recent" aria-label="Recent folders"' + (busy ? ' disabled' : '') + '>';
-      h += '<option value="">Recent folders…</option>';
-      for (var r = 0; r < recents.length; r++) {
-        var rp = recents[r];
-        h += '<option value="' + esc(rp.path) + '">' + esc(folderName(rp.path)) + ' — ' + esc(rp.path) + '</option>';
-      }
-      h += '</select>';
-    }
     h += '</div>';
     h += '</details>';
 
@@ -221,6 +288,10 @@
       pickFolder();
       return;
     }
+    if (action === 'target-add-server') {
+      if (GB.mirrorCard && GB.mirrorCard.openAdd) GB.mirrorCard.openAdd();
+      return;
+    }
     if (action === 'target-use') {
       useTyped();
       return;
@@ -235,6 +306,10 @@
     var t = e.target;
     if (!t || !t.getAttribute) return;
     var role = t.getAttribute('data-role');
+    if (role === 'target-project') {
+      if (t.value) GB.actions.selectProject(t.value);
+      return;
+    }
     if (role === 'target-worktree' || role === 'target-recent') {
       var value = t.value;
       if (value) GB.actions.selectProject(value);
@@ -346,5 +421,11 @@
     render();
   }
 
-  GB.targetCard = { mount: mount, update: update };
+  function setMirrors(list) {
+    mirrors = Array.isArray(list) ? list.slice() : [];
+    lastHtml = '';
+    render();
+  }
+
+  GB.targetCard = { mount: mount, update: update, setMirrors: setMirrors };
 })();
