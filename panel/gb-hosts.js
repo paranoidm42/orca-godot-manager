@@ -6,6 +6,7 @@
   var inputValue = '', portValue = '', keyValue = '', busy = false, activeEl = null, restoring = false, restoreTimer = null;
   var adminMsg = '', androidMsg = '', loaded = false;
   function esc(v) { return GB.esc(v == null ? '' : String(v)); }
+  function reBtn(t, s, d) { return '<button class="gb-btn gb-btn-sm gb-btn-ghost" data-action="reconnect" data-target="' + esc(t) + '" data-serial="' + esc(s) + '"' + d + '>' + GB.icon('refresh') + ' Reconnect</button>'; }
   function errText(e) { return (e && e.message) ? e.message : String(e); }
   function isRemote(host) { return host === ((GB.state && GB.state.settings && GB.state.settings.remoteDeviceTarget) || '').trim(); }
   function hintFor(el) {
@@ -51,7 +52,7 @@
           if (l.serial && !scanSerials[l.serial]) {
             a += '<div class="gb-row gb-wrap"><div class="gb-grow"><div>' + esc(l.serial) + '</div>';
             a += '<div class="gb-small gb-muted">' + esc('127.0.0.1:' + l.localPort) + '</div></div>';
-            a += '<button class="gb-btn gb-btn-sm gb-btn-ghost" data-action="disconnect" data-target="' + esc(hst) + '" data-serial="' + esc(l.serial) + '"' + dis2 + '>' + GB.icon('stop') + ' Disconnect</button></div>';
+            a += '<button class="gb-btn gb-btn-sm gb-btn-ghost" data-action="disconnect" data-target="' + esc(hst) + '" data-serial="' + esc(l.serial) + '"' + dis2 + '>' + GB.icon('stop') + ' Disconnect</button>' + reBtn(hst, l.serial, dis2) + '</div>';
           }
         }
         if (scan) {
@@ -61,7 +62,7 @@
             a += '<div class="gb-small gb-muted">' + esc(dev.serial) + ' · ' + esc(dev.state) + '</div></div>';
             if (dev.localSerial) {
               a += '<span class="gb-badge gb-badge-ok">' + esc(dev.localSerial) + '</span>';
-              a += '<button class="gb-btn gb-btn-sm gb-btn-ghost" data-action="disconnect" data-target="' + esc(hst) + '" data-serial="' + esc(dev.serial) + '"' + dis2 + '>' + GB.icon('stop') + ' Disconnect</button>';
+              a += '<button class="gb-btn gb-btn-sm gb-btn-ghost" data-action="disconnect" data-target="' + esc(hst) + '" data-serial="' + esc(dev.serial) + '"' + dis2 + '>' + GB.icon('stop') + ' Disconnect</button>' + reBtn(hst, dev.serial, dis2);
             } else if (dev.state === 'device') {
               a += '<button class="gb-btn gb-btn-sm gb-btn-success" data-action="connect" data-target="' + esc(hst) + '" data-serial="' + esc(dev.serial) + '"' + dis2 + '>' + GB.icon('link') + ' Connect</button>';
             } else {
@@ -164,6 +165,15 @@
         await refreshList();
         await scanHost(target);
         return (res && res.message) || 'Connected';
+      }, el);
+    } else if (action === 'reconnect') {
+      run(async function () {
+        await GB.rpc('hosts.disconnect', { target: target, serial: serial }, 60000);
+        var res = await GB.rpc('hosts.connect', { target: target, serial: serial }, 90000);
+        try { if (GB.actions && GB.actions.refreshAndroid) GB.actions.refreshAndroid(); } catch (_) {}
+        await refreshList();
+        await scanHost(target);
+        return (res && res.message) || 'Reconnected';
       }, el);
     } else if (action === 'disconnect') {
       run(async function () {

@@ -272,8 +272,17 @@ export function createDeviceHosts(deps: HostDeps) {
 
       const localSerial = `127.0.0.1:${localPort}`;
       await deps.adb(['connect', localSerial]);
-      const adbDev = await deps.adb(['devices']);
-      const st = parseState(adbDev.stdout, localSerial);
+      // adb lists a fresh TCP device as offline for a moment; wait it out, and retry the connect once halfway.
+      let st: string | null = null;
+      for (let attempt = 0; attempt < 8; attempt++) {
+        st = parseState((await deps.adb(['devices'])).stdout, localSerial);
+        if (st === 'device' || st === 'unauthorized') break;
+        if (attempt === 3) {
+          await deps.adb(['disconnect', localSerial]);
+          await deps.adb(['connect', localSerial]);
+        }
+        await deps.delay(1000);
+      }
       if (st === 'device') return { ok: true, message: 'Connected', localSerial };
       if (st === 'unauthorized') {
         return {
@@ -282,7 +291,11 @@ export function createDeviceHosts(deps: HostDeps) {
           localSerial,
         };
       }
-      return { ok: false, message: `Device is ${st ?? 'not listed'}`, localSerial };
+      return {
+        ok: false,
+        message: st === 'offline' ? 'Device stays offline. Unlock the phone and approve the USB debugging prompt if it shows, then press Reconnect. If it never shows, the server\'s adb may have lost the device: press Reconnect after replugging it.' : `Device is ${st ?? 'not listed'}`,
+        localSerial,
+      };
     } catch (err) {
       if (linkSaved) {
         await disconnect(t, s);
