@@ -25,7 +25,7 @@ Keep the project on a server (where your agents and git live) and still open, pl
 
 1. Install [Mutagen](https://github.com/mutagen-io/mutagen/releases) on **this** computer only: put `mutagen` and `mutagen-agents.tar.gz` on `PATH` or in `~/.godot-builder/mutagen`. The server needs nothing extra beyond SSH key login.
 2. Enter `user@server`, the project folder on the server and, if you like, a new or empty local folder, then **Mirror**.
-3. Press **Open** and use the other cards as usual. A one-way copy cannot switch the server's branch. **Pause** and **Remove** never delete local files.
+3. Press **Open** and use the other cards as usual. Switching the branch of a server project changes the server's folder, so the card asks first. **Pause** and **Remove** never delete local files.
 
 - `.git`, `.godot/`, `build/`, `android/build/` and `.game-ops-backups/` are not synced: git stays on the server and each side imports for itself. Signing credentials live in `.godot/`, so set them once in the mirror before a release build.
 - **Exclude** more files with comma-separated patterns (`*.psd, assets/raw/, .claude/worktrees/`) when adding, or later with the ⊘ button on the mirror. Files already copied are not deleted; excluding files the game loads breaks it.

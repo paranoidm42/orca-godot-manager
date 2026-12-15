@@ -224,8 +224,7 @@ export function createGitRepo(deps: {
         }
       }
     }
-    // A read-only copy must not switch the branch other people are working on.
-    const branches = readOnly ? [] : Array.from(branchSet).sort();
+    const branches = Array.from(branchSet).sort();
 
     let serverWorktrees: { path: string; branch: string; current: boolean }[] = [];
     if (mirrorCtx) {

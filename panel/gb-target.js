@@ -3,7 +3,7 @@
   var containerEl = null;
   var lastHtml = '';
   var state = { resolution: null, busy: false };
-  var typedPath = '', picking = false, message = '', shownPath = '';
+  var typedPath = '', picking = false, message = '', shownPath = '', pendingBranch = '';
   var moreOpen = false;
 
   function esc(v) { return GB.esc(v == null ? '' : String(v)); }
@@ -90,7 +90,7 @@
         h += '<select class="gb-select" data-role="target-branch" aria-label="Branch" title="Branch"' + (busy ? ' disabled' : '') + '>';
         for (var b = 0; b < branches.length; b++) {
           var br = branches[b];
-          var bsel = (br === resolution.branch) ? ' selected' : '';
+          var bsel = (br === (pendingBranch || resolution.branch)) ? ' selected' : '';
           h += '<option value="' + esc(br) + '"' + bsel + '>' + esc(br) + '</option>';
         }
         h += '</select>';
@@ -116,6 +116,13 @@
         h += '</select>';
       }
       h += '</div>';
+    }
+
+    // A server branch switch changes the folder everyone works in, so it is confirmed first.
+    if (pendingBranch) {
+      h += '<div class="gb-hint">Switch the server folder to ' + esc(pendingBranch) + '? Anyone working there is switched too, and uncommitted changes move along.</div>';
+      h += '<div class="gb-row"><button class="gb-btn gb-btn-sm gb-btn-warning" data-action="target-switch-yes"' + dis + '>Switch</button>';
+      h += '<button class="gb-btn gb-btn-sm gb-btn-ghost" data-action="target-switch-no"' + dis + '>Cancel</button></div>';
     }
 
     // Resolution line
@@ -203,6 +210,13 @@
     var action = btn.getAttribute('data-action');
     if ((state.busy || picking) && action !== 'target-refresh') return;
 
+    if (action === 'target-switch-yes' || action === 'target-switch-no') {
+      var chosen = pendingBranch;
+      pendingBranch = '';
+      if (action === 'target-switch-yes') switchBranch(chosen);
+      else render();
+      return;
+    }
     if (action === 'target-pick') {
       pickFolder();
       return;
@@ -227,7 +241,8 @@
       return;
     }
     if (role === 'target-branch') {
-      switchBranch(t.value);
+      if (state.resolution && state.resolution.serverTarget) { pendingBranch = t.value === state.resolution.branch ? '' : t.value; render(); }
+      else switchBranch(t.value);
       return;
     }
     if (role === 'target-server-worktree') {
@@ -327,7 +342,7 @@
   function update(newState) {
     state = { resolution: newState.resolution, busy: newState.busy };
     var next = (newState.resolution && newState.resolution.activePath) || '';
-    if (next !== shownPath) { shownPath = next; message = ''; }
+    if (next !== shownPath) { shownPath = next; message = ''; pendingBranch = ''; }
     render();
   }
 
