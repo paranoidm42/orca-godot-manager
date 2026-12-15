@@ -90,7 +90,7 @@
     h += '<div class="gb-stack">';
     h += '<input class="gb-input gb-mono gb-grow" list="gb-mirror-hosts" aria-label="Mirror server" placeholder="user@server" value="' + esc(serverValue) + '"' + (busy ? ' disabled' : '') + '>';
     h += '<input class="gb-input gb-mono gb-grow" aria-label="Server folder" placeholder="~/projects/my-game" value="' + esc(folderValue) + '"' + (busy ? ' disabled' : '') + '>';
-    h += '<select class="gb-select" aria-label="Sync mode"' + (busy ? ' disabled' : '') + '><option value="one-way">One-way: server → this PC (read-only copy)</option><option value="two-way"' + (modeValue === 'two-way' ? ' selected' : '') + '>Two-way: edits sync both ways</option></select>';
+    h += '<select class="gb-select" aria-label="Sync mode"' + (busy ? ' disabled' : '') + '><option value="one-way">One-way (server → here, read-only)</option><option value="two-way"' + (modeValue === 'two-way' ? ' selected' : '') + '>Two-way</option></select>';
     h += '<div class="gb-row">';
     h += '<input class="gb-input gb-mono gb-grow" aria-label="Local folder" placeholder="' + esc(localPlaceholder) + '" value="' + esc(localValue) + '"' + (busy ? ' disabled' : '') + '>';
     h += '<button class="gb-btn gb-btn-sm gb-btn-primary" data-action="add"' + dis + '>' + GB.icon('folder') + ' Mirror</button>';

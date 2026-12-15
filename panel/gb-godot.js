@@ -9,11 +9,11 @@
 
         <section class="gb-card">
           <div class="gb-actionbar">
-            <button type="button" class="gb-btn gb-btn-primary" data-action="run-gles3">${GB.icon('play')}<span>GLES3 Play</span></button>
-            <button type="button" class="gb-btn gb-btn-ghost" data-action="restart">${GB.icon('refresh')}<span>Restart GLES3</span></button>
-            <button type="button" class="gb-btn gb-btn-warning" data-action="run-vulkan">${GB.icon('bolt')}<span>Vulkan Play</span></button>
-            <button type="button" class="gb-btn gb-btn-ghost" data-action="run-editor">${GB.icon('gear')}<span>Editor</span></button>
-            <button type="button" class="gb-btn gb-btn-ghost" data-action="run-import">${GB.icon('download')}<span>Import</span></button>
+            <button type="button" class="gb-btn gb-btn-primary" data-action="run-gles3">${GB.icon('play')}<span>GLES3</span></button>
+            <button type="button" class="gb-btn gb-btn-ghost gb-btn-icon" data-action="restart" title="Restart GLES3" aria-label="Restart GLES3">${GB.icon('refresh')}</button>
+            <button type="button" class="gb-btn gb-btn-warning" data-action="run-vulkan">${GB.icon('bolt')}<span>Vulkan</span></button>
+            <button type="button" class="gb-btn gb-btn-ghost gb-btn-icon" data-action="run-editor" title="Open editor" aria-label="Open editor">${GB.icon('gear')}</button>
+            <button type="button" class="gb-btn gb-btn-ghost gb-btn-icon" data-action="run-import" title="Import assets" aria-label="Import assets">${GB.icon('download')}</button>
           </div>
         </section>
 

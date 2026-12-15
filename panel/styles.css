@@ -1280,3 +1280,9 @@ div[data-role]:empty:not(.gb-console-body) {
 .gb-fold > summary::after, [data-role="mirror-fold"] > summary::after { content: '›'; margin-left: auto; color: var(--gb-faint); }
 .gb-fold[open] > summary::after, [data-role="mirror-fold"][open] > summary::after { transform: rotate(90deg); }
 .gb-fold > summary .gb-badge { margin-left: auto; margin-right: 8px; }
+.gb-btn { height: 28px; padding: 0 10px; font-size: 12px; }
+.gb-btn-icon, .gb-btn-sm.gb-btn-icon { width: 28px; padding: 0; }
+.gb-input, .gb-select { height: 28px; font-size: 12px; }
+.gb-btn-primary:not([disabled]):hover, .gb-btn-warning:not([disabled]):hover { box-shadow: none; }
+.gb-actionbar { gap: 6px; }
+.gb-actionbar > .gb-btn-icon { flex: none; }
