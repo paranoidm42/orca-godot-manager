@@ -28,7 +28,7 @@
         var host = hosts[i];
         h += '<div class="gb-row gb-wrap"><div class="gb-grow"><strong>' + esc(host) + '</strong></div>';
         if (isRemote(host)) h += '<span class="gb-badge gb-badge-neutral">Remote SSH AVD</span>';
-        else h += '<button class="gb-btn gb-btn-sm gb-btn-danger" data-action="remove" data-target="' + esc(host) + '"' + dis + '>' + GB.icon('trash') + ' Remove</button>';
+        h += '<button class="gb-btn gb-btn-sm gb-btn-danger" data-action="remove" data-target="' + esc(host) + '"' + dis + '>' + GB.icon('trash') + ' Remove</button>';
         h += '</div>';
       }
       GB.setHtml(adminEl, h);
