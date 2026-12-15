@@ -13,7 +13,8 @@ const TOOL_NAMES: readonly ToolName[] = ['godot', 'adb', 'scrcpy']
 
 export function resolveTools(
   configured: Partial<Record<ToolName, string>>,
-  detected: ToolDetection
+  detected: ToolDetection,
+  exists?: (path: string) => boolean
 ): Record<ToolName, ResolvedTool> {
   const result = {} as Record<ToolName, ResolvedTool>
 
@@ -28,7 +29,10 @@ export function resolveTools(
     let path = ''
     let source: ToolSource = 'none'
 
-    if (trimmedConfigured !== '') {
+    // A moved or deleted Godot exe must not hide a working detected one. adb and scrcpy keep the configured
+    // path even when missing, so their errors point at the setting.
+    const configuredGone = tool === 'godot' && trimmedConfigured !== '' && detectedValue !== '' && exists !== undefined && !exists(trimmedConfigured)
+    if (trimmedConfigured !== '' && !configuredGone) {
       path = trimmedConfigured
       source = 'configured'
     } else if (detectedValue !== '') {

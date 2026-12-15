@@ -423,3 +423,14 @@ test('serializeOverride: key order, trimming, dropping blanks, and round trip', 
     customWebBuildCmd: 'npm run build',
   })
 })
+
+test('resolveTools: a configured path that no longer exists falls back to the detected tool', () => {
+  const detected: ToolDetection = { godot: { path: '/new/godot', source: 'path' } as ToolDetection['godot'] }
+  const gone = resolveTools({ godot: '/old/godot' }, detected, () => false)
+  assert.equal(gone.godot.path, '/new/godot')
+  assert.equal(gone.godot.source, 'detected')
+  const kept = resolveTools({ godot: '/old/godot' }, detected, () => true)
+  assert.equal(kept.godot.path, '/old/godot')
+  const noDetected = resolveTools({ godot: '/old/godot' }, {}, () => false)
+  assert.equal(noDetected.godot.path, '/old/godot')
+})

@@ -48,7 +48,7 @@ export interface ProjectConfigInfo {
 }
 export interface UserFileInfo { rel: string; size: number; modified: number }
 export interface SnapshotInfo { id: string; name: string; kind: 'named' | 'fresh-run' | 'pre-restore'; createdAt: number; fileCount: number; bytes: number }
-export interface SaveInfo { projectRoot: string; userDir: string; error: string; files: UserFileInfo[]; snapshots: SnapshotInfo[]; blocker: string }
+export interface SaveInfo { projectRoot: string; userDir: string; error: string; files: UserFileInfo[]; fileTotal?: number; snapshots: SnapshotInfo[]; blocker: string }
 export interface SaveResult { ok: boolean; message: string; save?: SaveInfo; safetyId?: string }
 
 export interface GodotSummary {

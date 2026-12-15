@@ -190,6 +190,8 @@ export function ensureBackupRoot(root: string): void {
   }
 }
 
+const MAX_LISTED_FILES = 500
+
 export function inspectSaves(root: string, blocker: string): SaveInfo {
   const result = snapshotCtxFor(root)
 
@@ -204,11 +206,13 @@ export function inspectSaves(root: string, blocker: string): SaveInfo {
     }
   }
 
-  const files: UserFileInfo[] = scanUserFiles(result.ctx).map((file) => ({
+  const allFiles: UserFileInfo[] = scanUserFiles(result.ctx).map((file) => ({
     rel: file.rel,
     size: file.size,
     modified: file.mtimeMs,
   }))
+  // Replies are capped at 1 MiB; a user dir full of cache files would overflow it, so list the newest only.
+  const files = allFiles.length > MAX_LISTED_FILES ? [...allFiles].sort((a, b) => b.modified - a.modified).slice(0, MAX_LISTED_FILES) : allFiles
 
   const snapshots: SnapshotInfo[] = listSnapshots(result.ctx).map((snapshot) => {
     const bytes = snapshot.files.reduce((sum, file) => sum + file.size, 0)
@@ -228,6 +232,7 @@ export function inspectSaves(root: string, blocker: string): SaveInfo {
     userDir: result.ctx.userDir,
     error: '',
     files,
+    fileTotal: allFiles.length,
     snapshots,
     blocker,
   }

@@ -608,7 +608,7 @@ async function rawSettings(orca: OrcaWorkerApi): Promise<Settings> {
 async function toolsInfo(orca: OrcaWorkerApi, rescan = false): Promise<ToolsInfo> {
   const raw = await rawSettings(orca)
   const detected = await detectedTools(rescan)
-  const r = resolveTools({ godot: raw.godotExecutable, adb: raw.adbPath, scrcpy: raw.scrcpyPath }, detected)
+  const r = resolveTools({ godot: raw.godotExecutable, adb: raw.adbPath, scrcpy: raw.scrcpyPath }, detected, existsSync)
   const result = {} as ToolsInfo
   for (const name of ['godot', 'adb', 'scrcpy'] as ToolName[]) {
     result[name] = {
@@ -626,7 +626,7 @@ async function toolsInfo(orca: OrcaWorkerApi, rescan = false): Promise<ToolsInfo
 async function settings(orca: OrcaWorkerApi): Promise<Settings> {
   const raw = await rawSettings(orca)
   const detected = await detectedTools()
-  const r = resolveTools({ godot: raw.godotExecutable, adb: raw.adbPath, scrcpy: raw.scrcpyPath }, detected)
+  const r = resolveTools({ godot: raw.godotExecutable, adb: raw.adbPath, scrcpy: raw.scrcpyPath }, detected, existsSync)
   return {
     ...raw,
     godotExecutable: r.godot.path,

@@ -180,6 +180,9 @@
       GB.setText(glesHint, saveInfo?.blocker ? 'Stop the running game first: ' + saveInfo.blocker : 'Stop the running game before Fresh Run or Restore.');
     }
 
+    const moreNote = saveInfo && saveInfo.fileTotal > files.length
+      ? `<div class="gb-small gb-muted">Showing the newest ${files.length} of ${saveInfo.fileTotal} files; the rest are not listed or selectable.</div>`
+      : '';
     const filesHtml = files.length
       ? files.map((file) => {
           const rel = file.rel;
@@ -189,7 +192,7 @@
           return `<label class="gb-filerow"><input type="checkbox" class="gb-checkbox" data-role="file" data-rel="${GB.esc(rel)}"${checked}><span class="gb-filename" title="${GB.esc(rel)}">${GB.esc(rel)}</span><span class="gb-filemeta">${GB.esc(size)} · ${GB.esc(date)}</span></label>`;
         }).join('')
       : `<div class="gb-small gb-muted">${GB.esc(saveInfo?.error || 'No save files found in the user data folder yet.')}</div>`;
-    GB.setHtml(GB.q(root, '[data-role="files"]'), filesHtml);
+    GB.setHtml(GB.q(root, '[data-role="files"]'), moreNote + filesHtml);
     GB.setText(GB.q(root, '[data-role="files-count"]'), `${selectedCount} of ${files.length} selected`);
 
     GB.setChecked(GB.q(root, '[data-role="fresh-confirm"]'), state.freshConfirm);
