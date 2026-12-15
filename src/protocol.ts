@@ -240,6 +240,7 @@ declare module 'orca' {
     'android.install': { input: { serial?: string }; output: AndroidResult }
     'android.package': { input: { action: 'launch' | 'stop' | 'uninstall'; serial?: string }; output: AndroidResult }
     'android.scrcpy': { input: { serial?: string }; output: AndroidResult }
+    'android.key': { input: { key: string; serial?: string }; output: AndroidResult }
     'android.upload': { input: { id: string; serial: string; name: string; size: number; offset: number; data: string; modified?: number }; output: { ok: boolean; message: string; state: 'receiving' | 'working' | 'done' | 'failed'; received: number; direct?: boolean } }
     'android.uploadStatus': { input: { id: string }; output: { ok: boolean; message: string; state: 'receiving' | 'working' | 'done' | 'failed'; received: number; direct?: boolean } }
     'android.uploadCancel': { input: { id: string }; output: { ok: boolean; message: string; state: 'receiving' | 'working' | 'done' | 'failed'; received: number; direct?: boolean } }

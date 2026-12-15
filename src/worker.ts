@@ -53,6 +53,7 @@ import { detectTests, testArgs } from './testRunner'
 import { detectTools, type ToolDetection, type ToolName } from './toolDetector'
 import { createPrereqs } from './prereqs'
 import { createSkillInstaller } from './skillInstaller'
+import { pressDeviceKey } from './deviceKeys'
 import { resolveTools, PROJECT_DEFAULTS, type ProjectConfig } from './configResolver'
 import { discoverProject, loadProjectConfig, saveProjectOverride } from './projectService'
 
@@ -1681,6 +1682,10 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   handle('android.install', async ({ serial }) => installApk(orca, serial))
   handle('android.package', async ({ action, serial }) => androidPackage(orca, action, serial))
   handle('android.scrcpy', async ({ serial }) => startAndroidProcess(orca, 'scrcpy', serial))
+  handle('android.key', async ({ key, serial }) => withDevice(orca, serial, async (config, s) => {
+    const r = await pressDeviceKey((a) => run(config.adbPath, ['-s', s, ...a]), key)
+    return { ok: r.ok, message: r.message, state: await androidState(orca, s, { includeRemote: false }) }
+  }))
   handle('android.screencap', async ({ serial }) => screencap(orca, serial))
   handle('android.keepAwake', async ({ enabled, serial }) => keepAwake(orca, enabled, serial))
   handle('android.logcat', async ({ enabled, serial }) => logcat(orca, enabled, serial))
