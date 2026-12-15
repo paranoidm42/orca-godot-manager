@@ -28,6 +28,7 @@ Keep the project on a server (where your agents and git live) and still open, pl
 3. Press **Open** and use the other cards as usual. A one-way copy cannot switch the server's branch. **Pause** and **Remove** never delete local files.
 
 - `.git`, `.godot/`, `build/`, `android/build/` and `.game-ops-backups/` are not synced: git stays on the server and each side imports for itself. Signing credentials live in `.godot/`, so set them once in the mirror before a release build.
+- **Exclude** more files with comma-separated patterns (`*.psd, assets/raw/, .claude/worktrees/`) when adding, or later with the ⊘ button on the mirror. Files already copied are not deleted; excluding files the game loads breaks it.
 - **Windows as the server:** set PowerShell as its SSH default shell (with `cmd.exe` Mutagen cannot connect on non-English Windows): as administrator, `New-ItemProperty -Path HKLM:\SOFTWARE\OpenSSH -Name DefaultShell -Value "C:\Program Files\PowerShell\7\pwsh.exe" -Force`. The plugin copies the Mutagen agent there itself.
 - In two-way mode, a file changed on both sides is reported as a conflict and neither copy is overwritten.
 - Do not put a mirror inside OneDrive, Dropbox or a similar synced folder.

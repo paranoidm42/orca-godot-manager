@@ -7,7 +7,10 @@
   var message = '';
   var expanded = false, loaded = false, busy = false;
   var serverValue = '', folderValue = '', localValue = '', modeValue = 'one-way';
+  var excludeValue = '';
   var addExpanded = false;
+  var addExcludeValue = '';
+  var excludeEditor = {}; // name -> { text: edited text, excludeValue: edited value } or true for open with default
   var confirmingRemove = {}; // name -> true
   var refreshTimer = null, refreshing = false;
 
@@ -66,6 +69,7 @@
       } else {
         h += '<button class="gb-btn gb-btn-sm gb-btn-icon gb-btn-ghost" data-action="pause" data-name="' + esc(name) + '" aria-label="Pause" title="Pause"' + dis + '>' + GB.icon('stop') + '</button>';
       }
+      h += '<button class="gb-btn gb-btn-sm gb-btn-icon gb-btn-ghost" data-action="excludes" data-name="' + esc(name) + '" aria-label="Exclude files" title="Exclude files"' + dis + '>⊘</button>';
       if (confirmingRemove[name]) {
         h += '<button class="gb-btn gb-btn-sm gb-btn-danger" data-action="remove" data-name="' + esc(name) + '" title="Confirm remove (local files are kept)"' + dis + '>Confirm</button>';
       } else {
@@ -73,6 +77,17 @@
       }
       h += '</div>';
       h += '<div class="gb-small gb-muted gb-trunc" title="' + esc(targetTitle) + '">' + esc(targetTitle) + '</div>';
+      if (excludeEditor[name]) {
+        var ev = excludeEditor[name];
+        var etxt = (ev && typeof ev === 'object' && 'text' in ev) ? ev.text : ((m.excludes || []).join(', '));
+        h += '<div class="gb-row">';
+        h += '<input class="gb-input gb-mono gb-grow" aria-label="Exclude patterns" data-name="' + esc(name) + '" value="' + esc(etxt) + '"' + dis + '>';
+        h += '<button class="gb-btn gb-btn-sm gb-btn-primary" data-action="excludes-save" data-name="' + esc(name) + '"' + dis + '>Save</button>';
+        h += '</div>';
+        h += '<div class="gb-small gb-muted">Comma separated. Files already copied here are not deleted.</div>';
+      } else if (m.excludes && m.excludes.length) {
+        h += '<div class="gb-small gb-muted gb-trunc" title="' + esc(m.excludes.join(', ')) + '">Excluded: ' + esc(m.excludes.join(', ')) + '</div>';
+      }
       if (m.error) h += '<div class="gb-hint">' + esc(m.error) + '</div>';
       if (m.conflicts > 0 && m.conflictPaths && m.conflictPaths.length) {
         h += '<div class="gb-hint">Changed on both sides: delete the copy you do not want, then the other one is synced.</div>';
@@ -90,6 +105,7 @@
     h += '<div class="gb-stack">';
     h += '<input class="gb-input gb-mono gb-grow" list="gb-mirror-hosts" aria-label="Mirror server" placeholder="user@server" value="' + esc(serverValue) + '"' + (busy ? ' disabled' : '') + '>';
     h += '<input class="gb-input gb-mono gb-grow" aria-label="Server folder" placeholder="~/projects/my-game" value="' + esc(folderValue) + '"' + (busy ? ' disabled' : '') + '>';
+    h += '<input class="gb-input gb-mono gb-grow" aria-label="Exclude" placeholder="Exclude (optional): *.psd, assets/raw/" value="' + esc(addExcludeValue) + '"' + (busy ? ' disabled' : '') + '>';
     h += '<select class="gb-select" aria-label="Sync mode"' + (busy ? ' disabled' : '') + '><option value="one-way">One-way (server → here, read-only)</option><option value="two-way"' + (modeValue === 'two-way' ? ' selected' : '') + '>Two-way</option></select>';
     h += '<div class="gb-row">';
     h += '<input class="gb-input gb-mono gb-grow" aria-label="Local folder" placeholder="' + esc(localPlaceholder) + '" value="' + esc(localValue) + '"' + (busy ? ' disabled' : '') + '>';
@@ -168,7 +184,7 @@
   function saveDraft() {
     clearTimeout(draftTimer);
     draftTimer = setTimeout(function () {
-      GB.rpc('mirror.draft', { draft: { server: serverValue, folder: folderValue, local: localValue, mode: modeValue, expanded: expanded } }).catch(function () {});
+      GB.rpc('mirror.draft', { draft: { server: serverValue, folder: folderValue, local: localValue, mode: modeValue, exclude: addExcludeValue, expanded: expanded } }).catch(function () {});
     }, 300);
   }
   async function loadDraft() {
@@ -177,8 +193,14 @@
       var d = res && res.draft;
       if (!d) return;
       serverValue = d.server || ''; folderValue = d.folder || ''; localValue = d.local || ''; modeValue = d.mode === 'two-way' ? 'two-way' : 'one-way';
+      addExcludeValue = typeof d.exclude === 'string' ? d.exclude : '';
       expanded = !!d.expanded;
     } catch (_) {}
+  }
+
+  function hasOpenEditor() {
+    for (var k in excludeEditor) { if (Object.prototype.hasOwnProperty.call(excludeEditor, k)) return true; }
+    return false;
   }
 
   function startRefreshTimer() {
@@ -188,6 +210,7 @@
       if (busy || refreshing || !loaded) return;
       if (GB.state && GB.state.view !== 'godot') return;
       var ae = document.activeElement;
+      if (hasOpenEditor()) return;
       if (ae && containerEl && containerEl.contains(ae) && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA')) return;
       try {
         await refreshList();
@@ -224,12 +247,32 @@
       run(async function () {
         var data = { target: srv, remotePath: folder };
         if (local) data.localPath = local;
+        var ex = addExcludeValue.trim();
+        if (ex) data.exclude = ex;
         var res = await GB.rpc('mirror.add', Object.assign({ mode: modeValue }, data), 120000);
-        if (res && res.ok) { serverValue = ''; folderValue = ''; localValue = ''; saveDraft(); }
+        if (res && res.ok) { serverValue = ''; folderValue = ''; localValue = ''; addExcludeValue = ''; saveDraft(); }
         await refreshHosts();
         await refreshList();
         expanded = true;
         return (res && res.message) || 'Mirrored';
+      });
+      return;
+    }
+    if (action === 'excludes') {
+      if (excludeEditor[name]) delete excludeEditor[name];
+      else excludeEditor[name] = { text: ((mirrors.filter(function (x) { return x && x.name === name; })[0] || {}).excludes || []).join(', ') };
+      render();
+      return;
+    }
+    if (action === 'excludes-save') {
+      var nm = name;
+      var ev = excludeEditor[nm];
+      var val = (ev && typeof ev === 'object' && 'text' in ev) ? ev.text : '';
+      run(async function () {
+        var res = await GB.rpc('mirror.exclude', { name: nm, exclude: val }, 120000);
+        if (res && res.ok) delete excludeEditor[nm];
+        await refreshList();
+        return (res && res.message) || 'Saved';
       });
       return;
     }
@@ -285,8 +328,14 @@
       var label = t.getAttribute('aria-label');
       if (label === 'Mirror server') serverValue = t.value;
       else if (label === 'Server folder') folderValue = t.value;
+      else if (label === 'Exclude') addExcludeValue = t.value;
       else if (label === 'Local folder') localValue = t.value;
       else if (label === 'Sync mode') modeValue = t.value;
+      else if (label === 'Exclude patterns') {
+        var n = t.getAttribute('data-name');
+        if (n != null) excludeEditor[n] = { text: t.value };
+        return;
+      }
       else return;
       saveDraft();
     });
@@ -295,10 +344,15 @@
       var t = e.target;
       if (!t || !t.getAttribute) return;
       var label = t.getAttribute('aria-label');
-      if (label === 'Mirror server' || label === 'Server folder' || label === 'Local folder') {
+      if (label === 'Mirror server' || label === 'Server folder' || label === 'Local folder' || label === 'Exclude') {
         e.preventDefault();
         var addBtn = container.querySelector('[data-action="add"]');
         if (addBtn) addBtn.click();
+      } else if (label === 'Exclude patterns') {
+        e.preventDefault();
+        var sn = t.getAttribute('data-name');
+        var saveBtn = container.querySelector('[data-action="excludes-save"][data-name="' + sn + '"]');
+        if (saveBtn) saveBtn.click();
       }
     });
     container.addEventListener('toggle', function (e) {

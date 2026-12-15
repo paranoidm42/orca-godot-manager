@@ -251,7 +251,8 @@ declare module 'orca' {
     'hosts.restore': { output: { restored: boolean } }
     'mirror.list': { output: { installed: boolean; installHint: string; defaultRoot: string; mirrors: import('./mirror').MirrorInfo[]; message: string } }
     'mirror.draft': { input: { draft?: { [key: string]: string | boolean } }; output: { draft: unknown } }
-    'mirror.add': { input: { target: string; remotePath: string; localPath?: string; mode?: string }; output: { ok: boolean; message: string; localPath: string | null } }
+    'mirror.add': { input: { target: string; remotePath: string; localPath?: string; mode?: string; exclude?: string }; output: { ok: boolean; message: string; localPath: string | null } }
+    'mirror.exclude': { input: { name: string; exclude: string }; output: { ok: boolean; message: string } }
     'mirror.pause': { input: { name: string }; output: { ok: boolean; message: string } }
     'mirror.resume': { input: { name: string }; output: { ok: boolean; message: string } }
     'mirror.remove': { input: { name: string }; output: { ok: boolean; message: string } }

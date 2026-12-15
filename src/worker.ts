@@ -1691,6 +1691,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   })
   handle('mirror.list', async () => mirrors.list())
   handle('mirror.add', async (input: Parameters<typeof mirrors.add>[0]) => mirrors.add(input))
+  handle('mirror.exclude', async (input: { name: string; exclude: string }) => mirrors.exclude(input))
   handle('mirror.pause', async (input: { name: string }) => mirrors.pause(input.name))
   handle('mirror.resume', async (input: { name: string }) => mirrors.resume(input.name))
   handle('mirror.remove', async (input: { name: string }) => mirrors.remove(input.name))

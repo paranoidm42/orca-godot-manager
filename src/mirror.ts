@@ -8,12 +8,14 @@ import { installWindowsAgent } from './mirrorAgent.ts';
 
 export type ExecResult = { code: number; stdout: string; stderr: string };
 export type Exec = (file: string, args: string[], env: NodeJS.ProcessEnv, timeoutMs: number, detachedOutput?: boolean) => Promise<ExecResult>;
-export type MirrorInfo = { name: string; target: string; remotePath: string; localPath: string; status: string; paused: boolean; connected: boolean; conflicts: number; conflictPaths: string[]; error: string; ready: boolean; oneWay: boolean };
+export type MirrorInfo = { name: string; target: string; remotePath: string; localPath: string; status: string; paused: boolean; connected: boolean; conflicts: number; conflictPaths: string[]; error: string; ready: boolean; oneWay: boolean; excludes: string[] };
 export type MirrorResult = { ok: boolean; message: string };
 
 const CAP = 1024 * 1024;
 const TARGET_RE = /^(?!-)[A-Za-z0-9._@:\[\]-]+$/;
 const NAME_RE = /^gb-[a-z0-9-]+$/;
+
+export const DEFAULT_IGNORES = ['.godot/', '.game-ops-backups/', '/build/', '/android/build/'];
 
 export const defaultExec: Exec = (file, args, env, timeoutMs, detachedOutput) => {
   return new Promise((resolve) => {
@@ -105,6 +107,7 @@ type MutagenSession = {
   conflicts?: { root?: string; alphaChanges?: { path?: string }[]; betaChanges?: { path?: string }[] }[];
   alpha?: { user?: string; host?: string; path?: string; connected?: boolean; scanProblems?: unknown[]; transitionProblems?: unknown[] };
   beta?: { user?: string; host?: string; path?: string; connected?: boolean; scanProblems?: unknown[]; transitionProblems?: unknown[] };
+  ignore?: { paths?: unknown };
 };
 
 export function createMirrors(deps: {
@@ -235,7 +238,64 @@ export function createMirrors(deps: {
       error,
       ready,
       oneWay,
+      excludes: sessionExcludes(s),
     };
+  };
+
+  const parseExcludes = (input?: string): { ok: true; patterns: string[] } | { ok: false; message: string } => {
+    const raw = (input ?? '').split(/[\r\n,]+/);
+    const seen = new Set<string>();
+    const patterns: string[] = [];
+    for (const item of raw) {
+      const p = item.trim();
+      if (!p) continue;
+      if (p.startsWith('!')) return { ok: false, message: 'Exclude patterns cannot start with !' };
+      if (p.length > 200) return { ok: false, message: 'Exclude pattern is too long (max 200 characters)' };
+      if (/[\u0000-\u001f\u007f]/.test(p)) return { ok: false, message: 'Exclude pattern contains control characters' };
+      if (DEFAULT_IGNORES.includes(p)) continue;
+      if (seen.has(p)) continue;
+      seen.add(p);
+      patterns.push(p);
+      if (patterns.length > 50) return { ok: false, message: 'Too many exclude patterns (max 50)' };
+    }
+    return { ok: true, patterns };
+  };
+
+  const sessionExcludes = (s: MutagenSession): string[] => {
+    const raw = s.ignore && Array.isArray(s.ignore.paths) ? s.ignore.paths : [];
+    const out: string[] = [];
+    for (const p of raw) {
+      if (typeof p !== 'string') continue;
+      if (DEFAULT_IGNORES.includes(p)) continue;
+      out.push(p);
+    }
+    return out;
+  };
+
+  const buildCreateArgs = (opts: {
+    name: string;
+    target: string;
+    remotePath: string;
+    localPath: string;
+    mode?: string;
+    patterns: string[];
+    paused?: boolean;
+  }): string[] => {
+    const args = ['sync', 'create', '--name', opts.name, '--label', 'godot-builder=1'];
+    if (opts.paused) args.push('--paused');
+    args.push(
+      '--sync-mode',
+      opts.mode === 'two-way' ? 'two-way-safe' : 'one-way-replica',
+      '--ignore-vcs',
+    );
+    for (const p of DEFAULT_IGNORES) args.push('--ignore', p);
+    for (const p of opts.patterns) args.push('--ignore', p);
+    if (opts.mode === 'two-way') {
+      args.push(opts.localPath, `${opts.target}:${opts.remotePath}`);
+    } else {
+      args.push(`${opts.target}:${opts.remotePath}`, opts.localPath);
+    }
+    return args;
   };
 
   const listSessions = async (): Promise<{ mirrors: MirrorInfo[]; message: string; ok: boolean }> => {
@@ -276,11 +336,16 @@ export function createMirrors(deps: {
     return { installed: true, installHint, defaultRoot, mirrors: r.mirrors, message: r.message };
   };
 
-  const add = async (input: { target: string; remotePath: string; localPath?: string; mode?: string }): Promise<MirrorResult & { localPath: string | null }> => {
+  const add = async (input: { target: string; remotePath: string; localPath?: string; mode?: string; exclude?: string }): Promise<MirrorResult & { localPath: string | null; exclude?: string }> => {
     const mg = resolveMutagen();
     if (!mg) {
       return { ok: false, message: installHint, localPath: null };
     }
+    const parsedExcludes = parseExcludes(input.exclude);
+    if (!parsedExcludes.ok) {
+      return { ok: false, message: parsedExcludes.message, localPath: null };
+    }
+    const patterns = parsedExcludes.patterns;
     const target = (input.target ?? '').trim();
     if (!TARGET_RE.test(target)) {
       return { ok: false, message: 'Invalid target', localPath: null };
@@ -360,8 +425,11 @@ export function createMirrors(deps: {
     let slug = baseName.toLowerCase().replace(/[^a-z0-9]/g, '-').replace(/^-+|-+$/g, '');
     if (slug.length > 30) slug = slug.slice(0, 30);
     if (!slug) slug = 'project';
+    const hashInput = patterns.length
+      ? `${target}\n${remotePath}\n${localPath}\n${patterns.join('\n')}`
+      : `${target}\n${remotePath}\n${localPath}`;
     const hex = createHash('sha256')
-      .update(`${target}\n${remotePath}\n${localPath}`)
+      .update(hashInput)
       .digest('hex')
       .slice(0, 6);
     const name = `gb-${slug}-${hex}`;
@@ -383,26 +451,7 @@ export function createMirrors(deps: {
 
     const createRes = await exec(
       mg,
-      [
-        'sync',
-        'create',
-        '--name',
-        name,
-        '--label',
-        'godot-builder=1',
-        '--sync-mode',
-        input.mode === 'two-way' ? 'two-way-safe' : 'one-way-replica',
-        '--ignore-vcs',
-        '--ignore',
-        '.godot/',
-        '--ignore',
-        '.game-ops-backups/',
-        '--ignore',
-        '/build/',
-        '--ignore',
-        '/android/build/',
-        ...(input.mode === 'two-way' ? [localPath, `${target}:${remotePath}`] : [`${target}:${remotePath}`, localPath]),
-      ],
+      buildCreateArgs({ name, target, remotePath, localPath, mode: input.mode, patterns }),
       callEnv,
       300000,
     );
@@ -415,6 +464,7 @@ export function createMirrors(deps: {
       ok: true,
       message: `Mirroring ${target}:${remotePath} into ${localPath}${input.mode === 'two-way' ? '' : ' (read-only copy: local changes are overwritten)'}. The first copy can take a while.`,
       localPath,
+      exclude: input.exclude,
     };
   };
 
@@ -435,10 +485,92 @@ export function createMirrors(deps: {
     return { ok: true, message: successMessage };
   };
 
+  const exclude = async (input: { name: string; exclude: string }): Promise<MirrorResult> => {
+    const name = (input.name ?? '').trim();
+    if (!NAME_RE.test(name)) {
+      return { ok: false, message: 'Invalid mirror name' };
+    }
+    const parsedExcludes = parseExcludes(input.exclude);
+    if (!parsedExcludes.ok) {
+      return { ok: false, message: parsedExcludes.message };
+    }
+    const patterns = parsedExcludes.patterns;
+    const mg = resolveMutagen();
+    if (!mg) {
+      return { ok: false, message: installHint };
+    }
+    await ensureDaemon();
+    const sessions = await listSessions();
+    if (!sessions.ok) {
+      return { ok: false, message: sessions.message || 'Could not read mirrors' };
+    }
+    let current: MirrorInfo | undefined;
+    for (const m of sessions.mirrors) {
+      if (m.name === name) { current = m; break; }
+    }
+    if (!current) {
+      return { ok: false, message: 'Mirror not found' };
+    }
+    const same =
+      current.excludes.length === patterns.length &&
+      current.excludes.every((p, i) => p === patterns[i]);
+    if (same) {
+      return { ok: true, message: 'Nothing changed.' };
+    }
+    const baseName = path.basename(current.remotePath);
+    let slug = baseName.toLowerCase().replace(/[^a-z0-9]/g, '-').replace(/^-+|-+$/g, '');
+    if (slug.length > 30) slug = slug.slice(0, 30);
+    if (!slug) slug = 'project';
+    const hashInput = patterns.length
+      ? `${current.target}\n${current.remotePath}\n${current.localPath}\n${patterns.join('\n')}`
+      : `${current.target}\n${current.remotePath}\n${current.localPath}`;
+    const hex = createHash('sha256')
+      .update(hashInput)
+      .digest('hex')
+      .slice(0, 6);
+    let newName = `gb-${slug}-${hex}`;
+    if (newName === name) {
+      newName = `gb-${slug}-${hex.slice(0, 5)}0`;
+    }
+    const mode = current.oneWay ? 'one-way' : 'two-way';
+    const createRes = await exec(
+      mg,
+      buildCreateArgs({
+        name: newName,
+        target: current.target,
+        remotePath: current.remotePath,
+        localPath: current.localPath,
+        mode,
+        patterns,
+        paused: true,
+      }),
+      callEnv,
+      300000,
+    );
+    if (createRes.code !== 0) {
+      const detail = lastNonEmptyLine(createRes.stderr) || lastNonEmptyLine(createRes.stdout) || 'Sync create failed';
+      return { ok: false, message: detail };
+    }
+    const termRes = await exec(mg, ['sync', 'terminate', name], callEnv, 60000);
+    if (termRes.code !== 0) {
+      await exec(mg, ['sync', 'terminate', newName], callEnv, 60000);
+      const detail = lastNonEmptyLine(termRes.stderr) || lastNonEmptyLine(termRes.stdout) || 'Could not remove the old mirror';
+      return { ok: false, message: detail };
+    }
+    if (!current.paused) {
+      const resumeRes = await exec(mg, ['sync', 'resume', newName], callEnv, 60000);
+      if (resumeRes.code !== 0) {
+        const detail = lastNonEmptyLine(resumeRes.stderr) || lastNonEmptyLine(resumeRes.stdout) || 'Could not resume the new mirror';
+        return { ok: false, message: detail };
+      }
+    }
+    return { ok: true, message: 'Excludes saved. Files already copied here are not deleted.' };
+  };
+
   const pause = async (name: string): Promise<MirrorResult> => runSyncCommand('pause', name, 'Sync paused');
   const resume = async (name: string): Promise<MirrorResult> => runSyncCommand('resume', name, 'Sync resumed');
   const remove = async (name: string): Promise<MirrorResult> =>
     runSyncCommand('terminate', name, 'Sync removed. The local folder was kept.');
 
-  return { list, add, pause, resume, remove };
+  return { list, add, pause, resume, remove, exclude };
 }
