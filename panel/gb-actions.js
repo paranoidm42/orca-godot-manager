@@ -344,6 +344,25 @@
     }
   }
 
+  // A port or key cannot go on the user@host string, so they are written to ~/.ssh/config under a gb-… name that replaces the target.
+  async function applySshOptions(port, key) {
+    const host = String((GB.state.form && GB.state.form.remoteDeviceTarget) || '').trim();
+    if (!host) return setNotice('Type the SSH target (user@host) first.', false);
+    if (host.startsWith('gb-')) return setNotice('Type the real user@host again to change its port or key.', false);
+    GB.set({ busy: true });
+    try {
+      const result = await GB.rpc('server.connect', { host, port: String(port || '').trim(), key: String(key || '').trim() }, 60000);
+      if (!result.ok) return setNotice(result.message, false);
+      GB.set({ form: { ...(GB.state.form || {}), remoteDeviceTarget: result.target } });
+      await saveSettings();
+      setNotice(result.message, true);
+    } catch (error) {
+      setNotice(GB.errorText(error), false);
+    } finally {
+      GB.set({ busy: false });
+    }
+  }
+
   async function refreshWeb() {
     try {
       applyWebState(await GB.rpc('web.inspect', undefined));
@@ -597,6 +616,7 @@
     stopProcess,
     refreshAndroid,
     testSsh,
+    applySshOptions,
     refreshWeb,
     applyWebState,
     webAction,

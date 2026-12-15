@@ -97,8 +97,8 @@
       {
         id: 'target',
         label: 'SSH target (user@host)',
-        status: !t ? 'action' : !isValidTarget(t) ? 'action' : !t.includes('@') ? 'action' : 'ok',
-        detail: !t ? 'Set Remote SSH target in Settings, e.g. user@192.168.1.10. The remote machine needs an OpenSSH server and your public key in ~/.ssh/authorized_keys.' : !isValidTarget(t) ? 'Invalid target; use user@host.' : !t.includes('@') ? '"' + t + '" has no user, so SSH logs in as your local user. Use user@' + t + '.' : t
+        status: !t ? 'action' : !isValidTarget(t) ? 'action' : !(t.includes('@') || t.startsWith('gb-')) ? 'action' : 'ok',
+        detail: !t ? 'Set Remote SSH target in Settings, e.g. user@192.168.1.10. The remote machine needs an OpenSSH server and your public key in ~/.ssh/authorized_keys.' : !isValidTarget(t) ? 'Invalid target; use user@host.' : !(t.includes('@') || t.startsWith('gb-')) ? '"' + t + '" has no user, so SSH logs in as your local user. Use user@' + t + '.' : t
       },
       {
         id: 'ssh',
@@ -173,7 +173,7 @@
   function settingsWarnings(values) {
     const out = [];
     const target = values.remoteDeviceTarget.trim();
-    if (values.remoteEnabled && target && !target.includes('@')) out.push('Remote SSH target has no user (expected user@host); SSH would log in as your local user.');
+    if (values.remoteEnabled && target && !(target.includes('@') || target.startsWith('gb-'))) out.push('Remote SSH target has no user (expected user@host); SSH would log in as your local user.');
     return out;
   }
 
