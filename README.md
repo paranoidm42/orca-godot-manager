@@ -75,6 +75,10 @@ Pure modules (`projectParser`, `exportPresetParser`, `toolDetector`, `configReso
 
 The visible plugin and panel title are **Godot Builder**; the stable plugin/panel id remains `remote-ops`.
 
+## Agent skill
+
+`skills/godot-ops/SKILL.md` teaches Claude Code and other agents to run phone tests through this plugin. Copy it to `~/.claude/skills/godot-ops/SKILL.md` (or your agent's skills folder). If the plugin is installed from git, use the key `paranoidm42.remote-ops` in its commands instead of `local.remote-ops`.
+
 ## License
 
 MIT, see [LICENSE](LICENSE).
