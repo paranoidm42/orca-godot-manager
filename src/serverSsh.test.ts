@@ -199,3 +199,21 @@ test('browse windows normalises path and builds entries', async () => {
     cleanup();
   }
 });
+
+test('jump host writes ProxyJump alias even without port or key; bad jump rejected', async () => {
+  const { home, cleanup } = makeHome();
+  try {
+    const { exec } = fakeExec((_f, args) => {
+      const cmd = args[args.length - 1];
+      if (cmd === 'uname -s') return { code: 0, stdout: 'Linux\n' };
+      if (cmd.includes('$HOME')) return { code: 0, stdout: '/home/u\n' };
+      return { code: 0 };
+    });
+    const ssh = createServerSsh(deps(exec, home));
+    const bad = await ssh.connect({ host: 'u@10.0.0.2', jump: 'a b' });
+    assert.equal(bad.ok, false);
+    const r = await ssh.connect({ host: 'u@10.0.0.2', jump: 'dev@bastion.example' });
+    assert.equal(r.ok, true);
+    assert.ok(readFileSync(path.join(home, '.ssh', 'config'), 'utf8').includes('ProxyJump dev@bastion.example'));
+  } finally { cleanup(); }
+});

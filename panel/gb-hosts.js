@@ -3,7 +3,7 @@
   var CARD_TITLE = 'Device servers';
   var adminEl = null, androidEl = null;
   var hosts = [], links = [], scans = {};
-  var inputValue = '', portValue = '', keyValue = '', busy = false, activeEl = null, restoring = false, restoreTimer = null;
+  var inputValue = '', portValue = '', jumpValue = '', keyValue = '', busy = false, activeEl = null, restoring = false, restoreTimer = null;
   var adminMsg = '', androidMsg = '', loaded = false;
   function esc(v) { return GB.esc(v == null ? '' : String(v)); }
   function reBtn(t, s, d) { return '<button class="gb-btn gb-btn-sm gb-btn-ghost" data-action="reconnect" data-target="' + esc(t) + '" data-serial="' + esc(s) + '"' + d + '>' + GB.icon('refresh') + ' Reconnect</button>'; }
@@ -22,6 +22,7 @@
       h += '<div class="gb-row gb-wrap"><input class="gb-input gb-mono gb-grow" aria-label="Server" placeholder="user@192.168.1.10" value="' + esc(inputValue) + '"' + (busy ? ' disabled' : '') + '>';
       h += '<button class="gb-btn gb-btn-sm gb-btn-primary" data-action="add"' + dis + '>' + GB.icon('link') + ' Add server</button></div>';
       h += '<div class="gb-row"><input class="gb-input gb-mono" aria-label="SSH port" placeholder="Port (22)" inputmode="numeric" style="max-width:96px" value="' + esc(portValue) + '"' + (busy ? ' disabled' : '') + '><input class="gb-input gb-mono gb-grow" aria-label="SSH key" placeholder="Key file (optional): ~/.ssh/id_ed25519" value="' + esc(keyValue) + '"' + (busy ? ' disabled' : '') + '></div>';
+      h += '<div class="gb-row"><input class="gb-input gb-mono gb-grow" aria-label="Jump host" placeholder="Jump host (optional): user@bastion" value="' + esc(jumpValue) + '"' + (busy ? ' disabled' : '') + '></div>';
       h += '<div class="gb-hint">' + hintFor(adminEl) + '</div>';
       for (var i = 0; i < hosts.length; i++) {
         var host = hosts[i];
@@ -136,11 +137,11 @@
       var val = inputValue.trim();
       if (!val) return;
       run(async function () {
-        if (portValue.trim() || keyValue.trim()) {
+        if (portValue.trim() || keyValue.trim() || jumpValue.trim()) {
           // port and key live in ~/.ssh/config under a gb-… name, which becomes the server entry
-          var conn = await GB.rpc('server.connect', { host: val, port: portValue.trim(), key: keyValue.trim() }, 60000);
+          var conn = await GB.rpc('server.connect', { host: val, port: portValue.trim(), key: keyValue.trim(), jump: jumpValue.trim() }, 60000);
           if (!conn.ok) return conn.message;
-          val = conn.target; portValue = ''; keyValue = '';
+          val = conn.target; portValue = ''; keyValue = ''; jumpValue = '';
         }
         var res = await GB.rpc('hosts.add', { target: val });
         inputValue = '';
@@ -192,6 +193,7 @@
       if (label === 'Server') inputValue = e.target.value;
       else if (label === 'SSH port') portValue = e.target.value;
       else if (label === 'SSH key') keyValue = e.target.value;
+      else if (label === 'Jump host') jumpValue = e.target.value;
     });
     container.addEventListener('keydown', function (e) {
       if (e.key === 'Enter' && e.target && e.target.getAttribute && e.target.getAttribute('aria-label') === 'Server') {

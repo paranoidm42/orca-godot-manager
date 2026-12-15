@@ -345,13 +345,13 @@
   }
 
   // A port or key cannot go on the user@host string, so they are written to ~/.ssh/config under a gb-… name that replaces the target.
-  async function applySshOptions(port, key) {
+  async function applySshOptions(port, key, jump) {
     const host = String((GB.state.form && GB.state.form.remoteDeviceTarget) || '').trim();
     if (!host) return setNotice('Type the SSH target (user@host) first.', false);
     if (host.startsWith('gb-')) return setNotice('Type the real user@host again to change its port or key.', false);
     GB.set({ busy: true });
     try {
-      const result = await GB.rpc('server.connect', { host, port: String(port || '').trim(), key: String(key || '').trim() }, 60000);
+      const result = await GB.rpc('server.connect', { host, port: String(port || '').trim(), key: String(key || '').trim(), jump: String(jump || '').trim() }, 60000);
       if (!result.ok) return setNotice(result.message, false);
       GB.set({ form: { ...(GB.state.form || {}), remoteDeviceTarget: result.target } });
       await saveSettings();

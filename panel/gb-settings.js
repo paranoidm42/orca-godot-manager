@@ -118,7 +118,8 @@
       '<div data-role="remote-fields" hidden>',
       fieldHtml('remoteDeviceTarget', { badge: false, path: false, placeholder: 'user@192.168.1.10', warn: targetWarn }),
       '<div class="gb-row"><input class="gb-input gb-mono" data-role="ssh-port" aria-label="SSH port" placeholder="Port (22)" inputmode="numeric" style="max-width:96px"><input class="gb-input gb-mono gb-grow" data-role="ssh-key" aria-label="SSH key file" placeholder="Key file (optional): ~/.ssh/id_ed25519"><button type="button" class="gb-btn gb-btn-sm gb-btn-primary" data-action="ssh-apply">Apply</button></div>',
-      '<div class="gb-small gb-muted">Port and key are saved to ~/.ssh/config as a gb-… entry, and the target above becomes that name.</div>',
+      '<div class="gb-row"><input class="gb-input gb-mono gb-grow" data-role="ssh-jump" aria-label="SSH jump host" placeholder="Jump host (optional): user@bastion"></div>',
+      '<div class="gb-small gb-muted">Port, key and jump host are saved to ~/.ssh/config as a gb-… entry, and the target above becomes that name.</div>',
       fieldHtml('remoteAvdName', { badge: false, path: false, placeholder: 'pixel_api35' }),
       fieldHtml('remoteEmulatorBinary', { badge: false, path: false, placeholder: '~/Android/Sdk/emulator/emulator' }),
       '</div>',
@@ -181,7 +182,7 @@
 
       const apply = target.closest('[data-action="ssh-apply"]');
       if (apply) {
-        GB.actions.applySshOptions(rootEl.querySelector('[data-role="ssh-port"]').value, rootEl.querySelector('[data-role="ssh-key"]').value);
+        GB.actions.applySshOptions(rootEl.querySelector('[data-role="ssh-port"]').value, rootEl.querySelector('[data-role="ssh-key"]').value, rootEl.querySelector('[data-role="ssh-jump"]').value);
         return;
       }
 

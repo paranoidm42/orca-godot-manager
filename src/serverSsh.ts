@@ -47,7 +47,7 @@ function slugify(s: string): string {
 }
 
 export function createServerSsh(deps: { env: NodeJS.ProcessEnv; home?: string; exec?: Exec; platform?: NodeJS.Platform }): {
-  connect(input: { host: string; port?: string; key?: string }): Promise<ConnectResult>;
+  connect(input: { host: string; port?: string; key?: string; jump?: string }): Promise<ConnectResult>;
   browse(input: { target: string; os: 'posix' | 'windows'; path?: string }): Promise<BrowseResult>;
 } {
   const env = deps.env;
@@ -70,7 +70,7 @@ export function createServerSsh(deps: { env: NodeJS.ProcessEnv; home?: string; e
     return hint ? `${line || 'SSH failed'} ${hint}` : line || 'SSH failed';
   };
 
-  const writeAlias = (alias: string, host: string, port?: string, key?: string): { ok: true } | { ok: false; message: string } => {
+  const writeAlias = (alias: string, host: string, port?: string, key?: string, jump?: string): { ok: true } | { ok: false; message: string } => {
     const at = host.indexOf('@');
     const user = at >= 0 ? host.slice(0, at) : '';
     const hostName = at >= 0 ? host.slice(at + 1) : host;
@@ -80,6 +80,7 @@ export function createServerSsh(deps: { env: NodeJS.ProcessEnv; home?: string; e
     lines.push(`  HostName ${hostName}`);
     if (user) lines.push(`  User ${user}`);
     if (port) lines.push(`  Port ${port}`);
+    if (jump) lines.push(`  ProxyJump ${jump}`);
     if (key) {
       lines.push(`  IdentityFile "${key.replace(/\\/g, '/')}"`);
       lines.push('  IdentitiesOnly yes');
@@ -120,7 +121,7 @@ export function createServerSsh(deps: { env: NodeJS.ProcessEnv; home?: string; e
     return { ok: true };
   };
 
-  const connect = async (input: { host: string; port?: string; key?: string }): Promise<ConnectResult> => {
+  const connect = async (input: { host: string; port?: string; key?: string; jump?: string }): Promise<ConnectResult> => {
     const fail = (message: string): ConnectResult => ({ ok: false, message, target: '', os: 'posix', home: '' });
     const hostRaw = (input.host ?? '').trim();
     if (!hostRaw || /\s/.test(hostRaw) || !HOST_RE.test(hostRaw)) {
@@ -143,13 +144,15 @@ export function createServerSsh(deps: { env: NodeJS.ProcessEnv; home?: string; e
       }
       if (!existsSync(key)) return fail(`Key file not found: ${key}`);
     }
+    const jump = (input.jump ?? '').trim();
+    if (jump && (/\s/.test(jump) || !HOST_RE.test(jump))) return fail('Invalid jump host');
     let target = hostRaw;
     let alias: string | undefined;
-    if (port || key) {
+    if (port || key || jump) {
       if (hostRaw.includes(':') && port) return fail('Invalid server');
       const slugSource = port ? `${hostRaw}-${port}` : hostRaw;
       alias = 'gb-' + (slugify(slugSource) || 'server');
-      const written = writeAlias(alias, hostRaw, port, key);
+      const written = writeAlias(alias, hostRaw, port, key, jump);
       if (!written.ok) return fail(written.message);
       target = alias;
     }

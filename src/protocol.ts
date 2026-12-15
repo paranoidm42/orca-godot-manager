@@ -252,7 +252,7 @@ declare module 'orca' {
     'mirror.list': { output: { installed: boolean; installHint: string; defaultRoot: string; mirrors: import('./mirror').MirrorInfo[]; message: string } }
     'mirror.draft': { input: { draft?: { [key: string]: string | boolean } }; output: { draft: unknown } }
     'mirror.add': { input: { target: string; remotePath: string; localPath?: string; mode?: string; exclude?: string }; output: { ok: boolean; message: string; localPath: string | null } }
-    'server.connect': { input: { host: string; port?: string; key?: string }; output: { ok: boolean; message: string; target: string; os: 'posix' | 'windows'; home: string } }
+    'server.connect': { input: { host: string; port?: string; key?: string; jump?: string }; output: { ok: boolean; message: string; target: string; os: 'posix' | 'windows'; home: string } }
     'server.browse': { input: { target: string; os: 'posix' | 'windows'; path?: string }; output: { ok: boolean; message: string; path: string; parent: string; isProject: boolean; entries: { name: string; path: string; isProject: boolean }[] } }
     'mirror.exclude': { input: { name: string; exclude: string }; output: { ok: boolean; message: string } }
     'mirror.pause': { input: { name: string }; output: { ok: boolean; message: string } }

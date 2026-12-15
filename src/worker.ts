@@ -1680,7 +1680,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   handle('android.upload', async (input: Parameters<typeof upload.chunk>[0]) => upload.chunk(input))
   handle('android.uploadStatus', async (input: { id: string }) => upload.status(input))
   handle('android.uploadCancel', async (input: { id: string }) => upload.cancel(input))
-  handle('server.connect', async (input: { host: string; port?: string; key?: string }) => serverSsh.connect(input))
+  handle('server.connect', async (input: { host: string; port?: string; key?: string; jump?: string }) => serverSsh.connect(input))
   handle('server.browse', async (input: { target: string; os: 'posix' | 'windows'; path?: string }) => serverSsh.browse(input))
   handle('hosts.list', async () => getDeviceHosts(orca).list())
   handle('hosts.add', async (input?: { target?: string }) => getDeviceHosts(orca).add(input?.target ?? ''))
