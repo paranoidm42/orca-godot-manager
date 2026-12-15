@@ -1,12 +1,12 @@
 (function () {
   'use strict';
   var CARD_TITLE = 'Server folder';
-  var CARD_SUB = 'Keep a live local copy of a project that lives on a server. Open, play and build it here; edits sync both ways.';
+  var CARD_SUB = 'A live copy of a project that lives on a server, to run and build it here.';
   var containerEl = null;
   var installed = true, installHint = '', defaultRoot = '', mirrors = [], hosts = [];
   var message = '';
   var expanded = false, loaded = false, busy = false;
-  var serverValue = '', folderValue = '', localValue = '';
+  var serverValue = '', folderValue = '', localValue = '', modeValue = 'one-way';
   var addExpanded = false;
   var confirmingRemove = {}; // name -> true
   var refreshTimer = null, refreshing = false;
@@ -59,6 +59,7 @@
       h += '<div class="gb-row">';
       h += '<strong class="gb-trunc gb-grow" title="' + esc(targetTitle) + '">' + esc(String(m.remotePath || name).split('/').pop()) + '</strong>';
       h += '<span class="gb-badge ' + badgeClass + '">' + esc(mirrorBadge(m)) + '</span>';
+      h += '<span class="gb-badge gb-badge-neutral">' + (m.oneWay ? 'read-only' : 'two-way') + '</span>';
       h += '<button class="gb-btn gb-btn-sm gb-btn-icon gb-btn-primary" data-action="open" data-name="' + esc(name) + '" aria-label="Open" title="Open"' + openDis + '>' + GB.icon('folder') + '</button>';
       if (m.paused) {
         h += '<button class="gb-btn gb-btn-sm gb-btn-icon gb-btn-ghost" data-action="resume" data-name="' + esc(name) + '" aria-label="Resume" title="Resume"' + dis + '>' + GB.icon('play') + '</button>';
@@ -89,6 +90,7 @@
     h += '<div class="gb-stack">';
     h += '<input class="gb-input gb-mono gb-grow" list="gb-mirror-hosts" aria-label="Mirror server" placeholder="user@server" value="' + esc(serverValue) + '"' + (busy ? ' disabled' : '') + '>';
     h += '<input class="gb-input gb-mono gb-grow" aria-label="Server folder" placeholder="~/projects/my-game" value="' + esc(folderValue) + '"' + (busy ? ' disabled' : '') + '>';
+    h += '<select class="gb-select" aria-label="Sync mode"' + (busy ? ' disabled' : '') + '><option value="one-way">One-way: server → this PC (read-only copy)</option><option value="two-way"' + (modeValue === 'two-way' ? ' selected' : '') + '>Two-way: edits sync both ways</option></select>';
     h += '<div class="gb-row">';
     h += '<input class="gb-input gb-mono gb-grow" aria-label="Local folder" placeholder="' + esc(localPlaceholder) + '" value="' + esc(localValue) + '"' + (busy ? ' disabled' : '') + '>';
     h += '<button class="gb-btn gb-btn-sm gb-btn-primary" data-action="add"' + dis + '>' + GB.icon('folder') + ' Mirror</button>';
@@ -166,7 +168,7 @@
   function saveDraft() {
     clearTimeout(draftTimer);
     draftTimer = setTimeout(function () {
-      GB.rpc('mirror.draft', { draft: { server: serverValue, folder: folderValue, local: localValue, expanded: expanded } }).catch(function () {});
+      GB.rpc('mirror.draft', { draft: { server: serverValue, folder: folderValue, local: localValue, mode: modeValue, expanded: expanded } }).catch(function () {});
     }, 300);
   }
   async function loadDraft() {
@@ -174,7 +176,7 @@
       var res = await GB.rpc('mirror.draft', {});
       var d = res && res.draft;
       if (!d) return;
-      serverValue = d.server || ''; folderValue = d.folder || ''; localValue = d.local || '';
+      serverValue = d.server || ''; folderValue = d.folder || ''; localValue = d.local || ''; modeValue = d.mode === 'two-way' ? 'two-way' : 'one-way';
       expanded = !!d.expanded;
     } catch (_) {}
   }
@@ -222,7 +224,7 @@
       run(async function () {
         var data = { target: srv, remotePath: folder };
         if (local) data.localPath = local;
-        var res = await GB.rpc('mirror.add', data, 120000);
+        var res = await GB.rpc('mirror.add', Object.assign({ mode: modeValue }, data), 120000);
         if (res && res.ok) { serverValue = ''; folderValue = ''; localValue = ''; saveDraft(); }
         await refreshHosts();
         await refreshList();
@@ -284,6 +286,7 @@
       if (label === 'Mirror server') serverValue = t.value;
       else if (label === 'Server folder') folderValue = t.value;
       else if (label === 'Local folder') localValue = t.value;
+      else if (label === 'Sync mode') modeValue = t.value;
       else return;
       saveDraft();
     });

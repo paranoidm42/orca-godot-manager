@@ -7,6 +7,7 @@ export type GitInfo = {
   dirty: number;
   remote: string;
   serverTarget: string;
+  readOnly: boolean;
   serverWorktrees: { path: string; branch: string; current: boolean }[];
 };
 
@@ -163,6 +164,7 @@ export function createGitRepo(deps: {
     let runner: (a: string[]) => Promise<{ code: number; stdout: string; stderr: string }>;
     let target = '';
     let serverTarget = '';
+    const readOnly = !!mirrorCtx?.mirror.oneWay;
     if (mirrorCtx) {
       const remoteFolder = remoteFolderFor(mirrorCtx.mirror, mirrorCtx.rel);
       target = mirrorCtx.mirror.target;
@@ -222,7 +224,8 @@ export function createGitRepo(deps: {
         }
       }
     }
-    const branches = Array.from(branchSet).sort();
+    // A read-only copy must not switch the branch other people are working on.
+    const branches = readOnly ? [] : Array.from(branchSet).sort();
 
     let serverWorktrees: { path: string; branch: string; current: boolean }[] = [];
     if (mirrorCtx) {
@@ -277,6 +280,7 @@ export function createGitRepo(deps: {
       remote: mirrorCtx ? target : '',
       serverTarget,
       serverWorktrees,
+      readOnly,
     };
   }
 

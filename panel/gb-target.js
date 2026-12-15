@@ -120,7 +120,9 @@
 
     // Resolution line
     var bits = [];
+    if (resolution && resolution.branch && !branches.length) bits.push(esc(resolution.branch));
     if (resolution && resolution.remote) bits.push('on ' + esc(resolution.remote));
+    if (resolution && resolution.readOnly) bits.push('read-only copy');
     if (resolution && resolution.dirty > 0) bits.push(esc(resolution.dirty) + ' uncommitted');
     if (bits.length > 0) {
       h += '<div class="gb-small gb-muted" title="Switching keeps uncommitted changes; git refuses if they would be overwritten.">' + bits.join(' · ') + '</div>';
@@ -267,7 +269,7 @@
         if (m && m.target === serverTarget && m.remotePath === remotePath) { localPath = m.localPath; break; }
       }
       if (!localPath) {
-        var res2 = await GB.rpc('mirror.add', { target: serverTarget, remotePath: remotePath }, 120000);
+        var res2 = await GB.rpc('mirror.add', { target: serverTarget, remotePath: remotePath, mode: state.resolution && state.resolution.readOnly ? 'one-way' : 'two-way' }, 120000);
         if (!res2 || !res2.ok) {
           showMessage((res2 && res2.message) || 'Mirror failed.');
           return;

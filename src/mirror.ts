@@ -8,7 +8,7 @@ import { installWindowsAgent } from './mirrorAgent.ts';
 
 export type ExecResult = { code: number; stdout: string; stderr: string };
 export type Exec = (file: string, args: string[], env: NodeJS.ProcessEnv, timeoutMs: number, detachedOutput?: boolean) => Promise<ExecResult>;
-export type MirrorInfo = { name: string; target: string; remotePath: string; localPath: string; status: string; paused: boolean; connected: boolean; conflicts: number; conflictPaths: string[]; error: string; ready: boolean };
+export type MirrorInfo = { name: string; target: string; remotePath: string; localPath: string; status: string; paused: boolean; connected: boolean; conflicts: number; conflictPaths: string[]; error: string; ready: boolean; oneWay: boolean };
 export type MirrorResult = { ok: boolean; message: string };
 
 const CAP = 1024 * 1024;
@@ -103,7 +103,7 @@ type MutagenSession = {
   status?: string;
   lastError?: string;
   conflicts?: { root?: string; alphaChanges?: { path?: string }[]; betaChanges?: { path?: string }[] }[];
-  alpha?: { path?: string; connected?: boolean; scanProblems?: unknown[]; transitionProblems?: unknown[] };
+  alpha?: { user?: string; host?: string; path?: string; connected?: boolean; scanProblems?: unknown[]; transitionProblems?: unknown[] };
   beta?: { user?: string; host?: string; path?: string; connected?: boolean; scanProblems?: unknown[]; transitionProblems?: unknown[] };
 };
 
@@ -180,8 +180,10 @@ export function createMirrors(deps: {
   };
 
   const mapSession = (s: MutagenSession): MirrorInfo => {
-    const beta = s.beta ?? {};
-    const alpha = s.alpha ?? {};
+    // A one-way mirror has the server as alpha; from here on beta = server, alpha = this PC.
+    const oneWay = !!s.alpha?.host;
+    const beta = (oneWay ? s.alpha : s.beta) ?? {};
+    const alpha = (oneWay ? s.beta : s.alpha) ?? {};
     const user = beta.user ?? '';
     const host = beta.host ?? '';
     const target = user ? `${user}@${host}` : host;
@@ -232,6 +234,7 @@ export function createMirrors(deps: {
       conflictPaths,
       error,
       ready,
+      oneWay,
     };
   };
 
@@ -273,7 +276,7 @@ export function createMirrors(deps: {
     return { installed: true, installHint, defaultRoot, mirrors: r.mirrors, message: r.message };
   };
 
-  const add = async (input: { target: string; remotePath: string; localPath?: string }): Promise<MirrorResult & { localPath: string | null }> => {
+  const add = async (input: { target: string; remotePath: string; localPath?: string; mode?: string }): Promise<MirrorResult & { localPath: string | null }> => {
     const mg = resolveMutagen();
     if (!mg) {
       return { ok: false, message: installHint, localPath: null };
@@ -388,7 +391,7 @@ export function createMirrors(deps: {
         '--label',
         'godot-builder=1',
         '--sync-mode',
-        'two-way-safe',
+        input.mode === 'two-way' ? 'two-way-safe' : 'one-way-replica',
         '--ignore-vcs',
         '--ignore',
         '.godot/',
@@ -398,8 +401,7 @@ export function createMirrors(deps: {
         '/build/',
         '--ignore',
         '/android/build/',
-        localPath,
-        `${target}:${remotePath}`,
+        ...(input.mode === 'two-way' ? [localPath, `${target}:${remotePath}`] : [`${target}:${remotePath}`, localPath]),
       ],
       callEnv,
       300000,
@@ -411,7 +413,7 @@ export function createMirrors(deps: {
     }
     return {
       ok: true,
-      message: `Mirroring ${target}:${remotePath} into ${localPath}. The first copy can take a while.`,
+      message: `Mirroring ${target}:${remotePath} into ${localPath}${input.mode === 'two-way' ? '' : ' (read-only copy: local changes are overwritten)'}. The first copy can take a while.`,
       localPath,
     };
   };

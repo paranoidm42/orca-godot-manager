@@ -135,7 +135,7 @@ test('add reports missing project.godot', async () => {
     });
     const m = createMirrors(baseDeps(exec, home));
     const local = path.join(home, 'GodotMirrors', 'demo');
-    const r = await m.add({ target: 'user@host', remotePath: '~/games/demo', localPath: local });
+    const r = await m.add({ target: 'user@host', remotePath: '~/games/demo', localPath: local, mode: 'two-way' });
     assert.equal(r.ok, false);
     assert.match(r.message, /No project\.godot/);
     assert.equal(calls.some((c) => c[0] === '/x/mutagen' && c[1][0] === 'sync' && c[1][1] === 'create'), false);
@@ -165,7 +165,7 @@ test('add windows server uses powershell check', async () => {
       return { code: 0 };
     });
     const m = createMirrors(baseDeps(exec, home));
-    const r = await m.add({ target: 'user@host', remotePath: 'C:\\Users\\me\\demo', localPath: local });
+    const r = await m.add({ target: 'user@host', remotePath: 'C:\\Users\\me\\demo', localPath: local, mode: 'two-way' });
     assert.equal(r.ok, true);
     const create = calls.find((c) => c[0] === '/x/mutagen' && c[1][0] === 'sync' && c[1][1] === 'create');
     assert.ok(create);
@@ -201,7 +201,7 @@ test('add windows server installs missing agent then syncs', async () => {
       return { code: 0 };
     });
     const m = createMirrors(baseDeps(exec, home, mutagen));
-    const r = await m.add({ target: 'user@host', remotePath: 'C:\\Users\\me\\demo', localPath: local });
+    const r = await m.add({ target: 'user@host', remotePath: 'C:\\Users\\me\\demo', localPath: local, mode: 'two-way' });
     assert.equal(r.ok, true);
     const scp = calls.find((c) => c[0] === 'scp');
     assert.ok(scp);
@@ -240,7 +240,7 @@ test('add success calls sync create', async () => {
       return { code: 0 };
     });
     const m = createMirrors(baseDeps(exec, home));
-    const r = await m.add({ target: 'user@host', remotePath: '~/games/demo', localPath: local });
+    const r = await m.add({ target: 'user@host', remotePath: '~/games/demo', localPath: local, mode: 'two-way' });
     assert.equal(r.ok, true);
     assert.equal(r.localPath, local);
     const create = calls.find((c) => c[0] === '/x/mutagen' && c[1][0] === 'sync' && c[1][1] === 'create');
@@ -277,7 +277,7 @@ test('add refuses already mirrored local folder', async () => {
       return { code: 0 };
     });
     const m = createMirrors(baseDeps(exec, home));
-    const r = await m.add({ target: 'user@host', remotePath: '~/games/demo', localPath: local });
+    const r = await m.add({ target: 'user@host', remotePath: '~/games/demo', localPath: local, mode: 'two-way' });
     assert.equal(r.ok, false);
     assert.match(r.message, /already mirrored/);
     assert.equal(calls.some((c) => c[0] === '/x/mutagen' && c[1][0] === 'sync' && c[1][1] === 'create'), false);

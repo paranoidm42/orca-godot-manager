@@ -18,6 +18,7 @@ export interface ProjectResolution {
   branches?: string[]
   dirty?: number
   serverTarget?: string
+  readOnly?: boolean
   serverWorktrees?: { path: string; branch: string; current: boolean }[]
 }
 
@@ -250,7 +251,7 @@ declare module 'orca' {
     'hosts.restore': { output: { restored: boolean } }
     'mirror.list': { output: { installed: boolean; installHint: string; defaultRoot: string; mirrors: import('./mirror').MirrorInfo[]; message: string } }
     'mirror.draft': { input: { draft?: { [key: string]: string | boolean } }; output: { draft: unknown } }
-    'mirror.add': { input: { target: string; remotePath: string; localPath?: string }; output: { ok: boolean; message: string; localPath: string | null } }
+    'mirror.add': { input: { target: string; remotePath: string; localPath?: string; mode?: string }; output: { ok: boolean; message: string; localPath: string | null } }
     'mirror.pause': { input: { name: string }; output: { ok: boolean; message: string } }
     'mirror.resume': { input: { name: string }; output: { ok: boolean; message: string } }
     'mirror.remove': { input: { name: string }; output: { ok: boolean; message: string } }
