@@ -16,7 +16,7 @@ export function createSkillInstaller(opts: { home?: string; source?: string } = 
   const source = opts.source ?? fileURLToPath(new URL('../skills/godot-mobile-test/SKILL.md', import.meta.url));
   const targets = [
     { id: 'claude', label: 'Claude Code', file: path.join(home, '.claude', 'skills', 'godot-mobile-test', 'SKILL.md') },
-    { id: 'agents', label: 'Other agents (~/.agents)', file: path.join(home, '.agents', 'skills', 'godot-mobile-test', 'SKILL.md') },
+    { id: 'agents', label: 'Codex and other agents (~/.agents)', file: path.join(home, '.agents', 'skills', 'godot-mobile-test', 'SKILL.md') },
   ];
 
   const read = (f: string): string | null => {
