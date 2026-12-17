@@ -901,8 +901,8 @@ async function startGodot(
   executable: string,
   imported = false
 ): Promise<OperationResult> {
-  // A fresh clone or server mirror has no import cache: the game would show only its clear colour.
-  if (!imported && (mode === 'gles3' || mode === 'vulkan') && !existsSync(join(root, '.godot', 'global_script_class_cache.cfg'))) {
+  // Always import first: synced/pulled assets keep a stale .godot cache (old meshes, "invalid UID"); a no-change import takes ~8 s.
+  if (!imported && (mode === 'gles3' || mode === 'vulkan')) {
     const first = await startGodot(orca, 'import', root, executable)
     if (!first.ok) return first
     owned.get('godot-import')?.child.once('close', (code) => {
@@ -914,6 +914,8 @@ async function startGodot(
   const args = ['--path', root]
   const labels = { gles3: 'GLES3 Play', vulkan: 'Vulkan Play', editor: 'Godot Editor', import: 'Import Project' }
   if (mode === 'gles3') args.push('--rendering-method', 'gl_compatibility')
+  // Without this, Vulkan Play inherits a gl_compatibility project default and runs OpenGL.
+  if (mode === 'vulkan') args.push('--rendering-method', 'forward_plus')
   if (mode === 'editor') args.push('--editor')
   if (mode === 'import') args.push('--headless', '--editor', '--import', '--quit')
   try {
